@@ -384,10 +384,14 @@ export function ItemPickerModal({
 
                                             {/* Thumbnail */}
                                             <span className="flex items-center justify-center">
-                                                {item.thumbnail_path ? (
+                                                {item.thumbnail_path || item.source_url ? (
                                                     <>
                                                         <img
-                                                            src={`asset://localhost/${item.thumbnail_path}`}
+                                                            src={
+                                                                item.thumbnail_path
+                                                                    ? `asset://localhost/${item.thumbnail_path}`
+                                                                    : (item.source_url as string)
+                                                            }
                                                             alt=""
                                                             className="size-9 rounded-md object-cover border border-border/50 shadow-sm"
                                                             onError={(e) => {

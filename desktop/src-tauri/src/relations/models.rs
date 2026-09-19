@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// A resolved reference — an item from another collection with its context.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct ReferencedItem {
     pub id: i32,
     pub title: String,
@@ -12,6 +12,8 @@ pub struct ReferencedItem {
     pub collection_icon: Option<String>,
     /// Thumbnail path for the item's COVER asset, if one exists.
     pub thumbnail_path: Option<String>,
+    /// Source URL for remote COVER assets (fallback when thumbnail is not yet cached).
+    pub source_url: Option<String>,
     /// Unix timestamp (seconds) when the item was created.
     pub created_at: i64,
     /// Unix timestamp (seconds) when the item was last updated.

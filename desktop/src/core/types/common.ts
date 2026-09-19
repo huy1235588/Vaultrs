@@ -86,6 +86,8 @@ export interface ReferencedItem {
     collection_icon: string | null;
     /** Thumbnail path for the item's COVER asset, or null if none. */
     thumbnail_path: string | null;
+    /** Source URL for remote COVER assets (fallback when thumbnail is not yet cached). */
+    source_url: string | null;
     /** Unix timestamp (seconds) — when the item was created. */
     created_at: number;
     /** Unix timestamp (seconds) — when the item was last updated. */
@@ -143,7 +145,6 @@ export interface Asset extends BaseEntity {
     relative_path: string | null;
     local_cache_path: string | null;
     thumbnail_path: string | null;
-    preview_path: string | null;
     file_size_bytes: number | null;
     width: number | null;
     height: number | null;

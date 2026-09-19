@@ -1,11 +1,11 @@
 /**
- * ReferenceField ó Component for selecting and displaying cross-collection item references.
+ * ReferenceField ‚Äî Component for selecting and displaying cross-collection item references.
  *
  * Renders a list of referenced items as interactive badges (with collection icon + title),
  * a "Browse" button that opens an ItemPickerModal, and remove buttons on each badge.
  *
  * UX notes:
- *  - Each selected ID renders its own chip independently: while it's resolving it shows a
+ *  - Each selected ID renders its own chip independently: while it is resolving it shows a
  *    skeleton, and if resolution ever fails it falls back to a plain "Item #id" chip that can
  *    still be removed.
  *  - The ItemPickerModal is pre-seeded with the current selection and already-resolved items
@@ -29,15 +29,10 @@ import { cn } from "@/lib/utils";
 import { ItemPickerModal } from "./ItemPickerModal";
 
 interface ReferenceFieldProps {
-    /** Attribute key (property key in item JSON). */
     attributeKey: string;
-    /** Target collection ID to search within. */
     targetCollectionId: number;
-    /** Current value ó array of item IDs. */
     value: number[] | null;
-    /** Callback when references change. */
     onChange: (value: number[]) => void;
-    /** Whether the user can pick multiple items (default: true). */
     allowMultiple?: boolean;
     className?: string;
 }
@@ -56,18 +51,15 @@ export function ReferenceField({
     const [resolvedItems, setResolvedItems] = useState<ReferencedItem[]>([]);
     const [loading, setLoading] = useState(false);
 
-    // Cache of resolved items by ID to prevent stale SQLite queries from overwriting optimistic local state
     const itemCacheRef = useRef<Map<number, ReferencedItem>>(new Map());
     const prevItemIdRef = useRef<number | null>(selectedItem?.id ?? null);
 
-    // Modal state
     const [modalOpen, setModalOpen] = useState(false);
 
     const selectedIds = useMemo(() => (Array.isArray(value) ? value : []), [value]);
     const selectedIdsKey = useMemo(() => JSON.stringify(selectedIds), [selectedIds]);
     const targetCollection = collections.find((c) => c.id === targetCollectionId);
 
-    // Reset item cache when selected item changes
     useEffect(() => {
         if (selectedItem?.id !== prevItemIdRef.current) {
             prevItemIdRef.current = selectedItem?.id ?? null;
@@ -75,17 +67,14 @@ export function ReferenceField({
         }
     }, [selectedItem?.id]);
 
-    // Resolve referenced items when value changes
     useEffect(() => {
         if (selectedIds.length === 0) {
             setResolvedItems([]);
             return;
         }
 
-        // Check which IDs are missing from local cache
         const missingIds = selectedIds.filter((id) => !itemCacheRef.current.has(id));
 
-        // If all IDs are already cached, sync immediately without querying SQLite
         if (missingIds.length === 0) {
             setResolvedItems(
                 selectedIds
@@ -95,7 +84,6 @@ export function ReferenceField({
             return;
         }
 
-        // If some are already cached, display them immediately to prevent flicker
         const cachedAvailable = selectedIds
             .map((id) => itemCacheRef.current.get(id))
             .filter((item): item is ReferencedItem => Boolean(item));
@@ -149,7 +137,6 @@ export function ReferenceField({
 
     return (
         <div className={cn("space-y-2", className)}>
-            {/* Referenced items list ó one chip per selected ID, independent of resolve state */}
             <div className="flex min-h-9 flex-wrap gap-1.5 rounded-md border bg-background/30 p-2">
                 {selectedIds.length === 0 ? (
                     <span className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
@@ -157,7 +144,7 @@ export function ReferenceField({
                         No references yet
                         {targetCollection && (
                             <span>
-                                ó add items from{" "}
+                                {" "}add items from{" "}
                                 <strong className="font-medium text-foreground">
                                     {targetCollection.name}
                                 </strong>
@@ -168,7 +155,6 @@ export function ReferenceField({
                     selectedIds.map((id) => {
                         const item = resolvedItems.find((r) => r.id === id);
 
-                        // Still resolving (or resolution failed): show a lightweight, still-removable chip
                         if (!item) {
                             return loading ? (
                                 <span
@@ -207,7 +193,7 @@ export function ReferenceField({
                                         className="group/badge cursor-default gap-1 pr-1 text-xs transition-colors"
                                     >
                                         <span className="text-sm leading-none">
-                                            {item.collection_icon || "??"}
+                                            {item.collection_icon || "üìÅ"}
                                         </span>
                                         <span className="max-w-[140px] truncate font-medium">
                                             {item.title}
@@ -227,7 +213,7 @@ export function ReferenceField({
                                 </TooltipTrigger>
                                 <TooltipContent side="bottom">
                                     <span className="text-xs">
-                                        {item.collection_name} ? {item.title}
+                                        {item.collection_name} ‚Üí {item.title}
                                     </span>
                                 </TooltipContent>
                             </Tooltip>
@@ -236,7 +222,6 @@ export function ReferenceField({
                 )}
             </div>
 
-            {/* Browse button */}
             <Button
                 type="button"
                 variant="outline"
@@ -252,12 +237,11 @@ export function ReferenceField({
                 Browse
                 {targetCollection && (
                     <span className="text-muted-foreground">
-                        {targetCollection.icon || "??"} {targetCollection.name}
+                        {targetCollection.icon || "üìÅ"} {targetCollection.name}
                     </span>
                 )}
             </Button>
 
-            {/* Item Picker Modal */}
             <ItemPickerModal
                 open={modalOpen}
                 onOpenChange={setModalOpen}

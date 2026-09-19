@@ -22,6 +22,7 @@ use crate::core::result::AppResult;
 const VAULT_STORAGE_DIR: &str = "vault-storage";
 const ORIGINALS_DIR: &str = "originals";
 const THUMBNAILS_DIR: &str = "thumbnails";
+const CACHE_DIR: &str = "cache";
 
 /// Manages file operations for the vault storage.
 #[derive(Clone)]
@@ -42,6 +43,7 @@ impl VaultStorage {
     pub fn ensure_dirs(&self) -> AppResult<()> {
         std::fs::create_dir_all(self.originals_dir())?;
         std::fs::create_dir_all(self.thumbnails_dir())?;
+        std::fs::create_dir_all(self.cache_dir())?;
         Ok(())
     }
 
@@ -53,6 +55,11 @@ impl VaultStorage {
     /// Get the absolute path to the thumbnails directory.
     fn thumbnails_dir(&self) -> PathBuf {
         self.root.join(THUMBNAILS_DIR)
+    }
+
+    /// Get the absolute path to the cache directory.
+    fn cache_dir(&self) -> PathBuf {
+        self.root.join(CACHE_DIR)
     }
 
     /// Copy a file into vault storage and return the relative path.
@@ -103,6 +110,25 @@ impl VaultStorage {
         format!("{THUMBNAILS_DIR}/{stem}_thumb.webp")
     }
 
+    /// Get the relative path for a thumbnail with an explicit key/uuid.
+    pub fn thumbnail_relative_path_for_key(&self, key: &str) -> String {
+        format!("{THUMBNAILS_DIR}/{key}_thumb.webp")
+    }
+
+    /// Save raw data into the vault cache directory with a UUID-based filename.
+    ///
+    /// Returns `(relative_path, absolute_path)`.
+    pub fn save_cache_file(&self, data: &[u8], ext: &str) -> AppResult<(String, PathBuf)> {
+        self.ensure_dirs()?;
+        let uuid = Uuid::new_v4();
+        let ext = if ext.is_empty() { "bin" } else { ext };
+        let filename = format!("{uuid}.{ext}");
+        let relative_path = format!("{CACHE_DIR}/{filename}");
+        let dest = self.root.join(&relative_path);
+        std::fs::write(&dest, data)?;
+        Ok((relative_path, dest))
+    }
+
     /// Resolve a relative path to an absolute path within the vault.
     pub fn resolve(&self, relative_path: &str) -> PathBuf {
         self.root.join(relative_path)
@@ -136,7 +162,7 @@ pub struct ImportResult {
 }
 
 /// Compute SHA-256 hex digest of data.
-fn compute_sha256(data: &[u8]) -> String {
+pub fn compute_sha256(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data);
     format!("{:x}", hasher.finalize())

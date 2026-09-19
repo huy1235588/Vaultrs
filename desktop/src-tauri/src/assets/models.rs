@@ -21,7 +21,6 @@ pub struct Model {
     pub relative_path: Option<String>,
     pub local_cache_path: Option<String>,
     pub thumbnail_path: Option<String>,
-    pub preview_path: Option<String>,
     pub file_size_bytes: Option<i64>,
     pub width: Option<i32>,
     pub height: Option<i32>,

@@ -100,6 +100,9 @@ pub fn run() {
             assets::commands::set_item_cover,
             assets::commands::delete_asset,
             assets::commands::unlink_asset,
+            assets::commands::backfill_missing_thumbnails,
+            assets::commands::cache_remote_asset,
+            assets::commands::evict_cache,
             // Relation commands
             relations::commands::resolve_references,
             relations::commands::search_reference_targets,

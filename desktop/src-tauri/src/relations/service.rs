@@ -93,9 +93,10 @@ impl RelationService {
             .join(", ");
 
         let sql = format!(
-            "SELECT i.id, i.title, i.collection_id, i.created_at, i.updated_at, \
+            "SELECT i.id, i.title, i.collection_id, i.created_at AS item_created_at, i.updated_at AS item_updated_at, \
              c.name AS collection_name, c.icon AS collection_icon, \
-             a.thumbnail_path \
+             a.thumbnail_path AS cover_thumbnail_path, \
+             a.source_url AS cover_source_url \
              FROM items i \
              JOIN collections c ON i.collection_id = c.id \
              LEFT JOIN item_assets ia ON ia.item_id = i.id AND ia.role = 'COVER' \
@@ -125,9 +126,10 @@ impl RelationService {
                     collection_id: row.try_get("", "collection_id").unwrap_or(0),
                     collection_name: row.try_get("", "collection_name").unwrap_or_default(),
                     collection_icon: row.try_get("", "collection_icon").ok(),
-                    thumbnail_path: row.try_get("", "thumbnail_path").ok(),
-                    created_at: row.try_get("", "created_at").unwrap_or(0),
-                    updated_at: row.try_get("", "updated_at").unwrap_or(0),
+                    thumbnail_path: row.try_get("", "cover_thumbnail_path").ok().flatten(),
+                    source_url: row.try_get("", "cover_source_url").ok().flatten(),
+                    created_at: row.try_get("", "item_created_at").unwrap_or(0),
+                    updated_at: row.try_get("", "item_updated_at").unwrap_or(0),
                 },
             );
         }
@@ -137,18 +139,7 @@ impl RelationService {
         for (key, ids) in &key_id_map {
             let items: Vec<ReferencedItem> = ids
                 .iter()
-                .filter_map(|id| {
-                    item_map.get(id).map(|item| ReferencedItem {
-                        id: item.id,
-                        title: item.title.clone(),
-                        collection_id: item.collection_id,
-                        collection_name: item.collection_name.clone(),
-                        collection_icon: item.collection_icon.clone(),
-                        thumbnail_path: item.thumbnail_path.clone(),
-                        created_at: item.created_at,
-                        updated_at: item.updated_at,
-                    })
-                })
+                .filter_map(|id| item_map.get(id).cloned())
                 .collect();
             references.insert(key.clone(), items);
         }
@@ -203,9 +194,10 @@ impl RelationService {
 
         let where_clause = conditions.join(" AND ");
         let sql = format!(
-            "SELECT i.id, i.title, i.collection_id, i.created_at, i.updated_at, \
+            "SELECT i.id, i.title, i.collection_id, i.created_at AS item_created_at, i.updated_at AS item_updated_at, \
              c.name AS collection_name, c.icon AS collection_icon, \
-             a.thumbnail_path \
+             a.thumbnail_path AS cover_thumbnail_path, \
+             a.source_url AS cover_source_url \
              FROM items i \
              JOIN collections c ON i.collection_id = c.id \
              LEFT JOIN item_assets ia ON ia.item_id = i.id AND ia.role = 'COVER' \
@@ -214,6 +206,8 @@ impl RelationService {
              ORDER BY i.title ASC \
              LIMIT {limit}"
         );
+
+        log::debug!("[search_reference_targets] SQL: {sql}");
 
         let rows = db
             .query_all(Statement::from_sql_and_values(
@@ -225,15 +219,22 @@ impl RelationService {
 
         let results = rows
             .into_iter()
-            .map(|row| ReferencedItem {
-                id: row.try_get("", "id").unwrap_or(0),
-                title: row.try_get("", "title").unwrap_or_default(),
-                collection_id: row.try_get("", "collection_id").unwrap_or(0),
-                collection_name: row.try_get("", "collection_name").unwrap_or_default(),
-                collection_icon: row.try_get("", "collection_icon").ok(),
-                thumbnail_path: row.try_get("", "thumbnail_path").ok(),
-                created_at: row.try_get("", "created_at").unwrap_or(0),
-                updated_at: row.try_get("", "updated_at").unwrap_or(0),
+            .map(|row| {
+                let id: i32 = row.try_get("", "id").unwrap_or(0);
+                let thumb: Option<String> = row.try_get("", "cover_thumbnail_path").ok().flatten();
+                let source_url: Option<String> = row.try_get("", "cover_source_url").ok().flatten();
+                log::debug!("[search_reference_targets] id={id} cover_thumbnail_path={thumb:?} cover_source_url={source_url:?}");
+                ReferencedItem {
+                    id,
+                    title: row.try_get("", "title").unwrap_or_default(),
+                    collection_id: row.try_get("", "collection_id").unwrap_or(0),
+                    collection_name: row.try_get("", "collection_name").unwrap_or_default(),
+                    collection_icon: row.try_get("", "collection_icon").ok(),
+                    thumbnail_path: thumb,
+                    source_url,
+                    created_at: row.try_get("", "item_created_at").unwrap_or(0),
+                    updated_at: row.try_get("", "item_updated_at").unwrap_or(0),
+                }
             })
             .collect();
 

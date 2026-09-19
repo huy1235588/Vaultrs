@@ -31,14 +31,48 @@ pub async fn add_remote_asset(
     original_filename: Option<String>,
 ) -> Result<AssetWithRole, AppError> {
     let db = vault.get_db().await?;
+    let storage = vault.get_storage().await?;
     AssetService::create_remote(
         &db,
+        &storage,
         item_id,
         &role,
         &url,
         original_filename.as_deref(),
     )
     .await
+}
+
+/// Backfill missing thumbnails for remote assets.
+#[tauri::command]
+pub async fn backfill_missing_thumbnails(
+    vault: State<'_, AppVaultState>,
+) -> Result<usize, AppError> {
+    let db = vault.get_db().await?;
+    let storage = vault.get_storage().await?;
+    AssetService::backfill_remote_thumbnails(&db, &storage).await
+}
+
+/// Cache a remote asset's original file locally (on-demand).
+#[tauri::command]
+pub async fn cache_remote_asset(
+    vault: State<'_, AppVaultState>,
+    asset_id: i32,
+) -> Result<AssetWithRole, AppError> {
+    let db = vault.get_db().await?;
+    let storage = vault.get_storage().await?;
+    AssetService::cache_remote_asset(&db, &storage, asset_id).await
+}
+
+/// Evict a remote asset's local cache file to free space.
+#[tauri::command]
+pub async fn evict_cache(
+    vault: State<'_, AppVaultState>,
+    asset_id: i32,
+) -> Result<AssetWithRole, AppError> {
+    let db = vault.get_db().await?;
+    let storage = vault.get_storage().await?;
+    AssetService::evict_cache(&db, &storage, asset_id).await
 }
 
 /// Get all assets for an item (all roles).

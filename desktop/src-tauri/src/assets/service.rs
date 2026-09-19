@@ -112,8 +112,15 @@ impl AssetService {
     // ── Remote URL Reference ──────────────────────────────────────────
 
     /// Create a remote asset reference and link it to an item.
+    /// Create a remote asset reference and link it to an item.
+    ///
+    /// Flow:
+    /// 1. Create Asset record (state = READY, source_url = url)
+    /// 2. Create ItemAsset link
+    /// 3. Attempt to fetch remote image and generate WebP thumbnail (fail-open)
     pub async fn create_remote(
         db: &DatabaseConnection,
+        storage: &VaultStorage,
         item_id: i32,
         role: &str,
         url: &str,
@@ -139,16 +146,238 @@ impl AssetService {
             ..Default::default()
         };
 
-        let asset = asset_model.insert(db).await?;
+        let mut asset = asset_model.insert(db).await?;
 
         // Create ItemAsset link
         let item_asset = Self::link_asset(db, item_id, asset.id, role).await?;
+
+        // Attempt to generate thumbnail in background/immediately (fail-open)
+        let _ = Self::try_generate_remote_thumbnail(db, storage, &mut asset, url).await;
 
         Ok(AssetWithRole {
             asset,
             role: item_asset.role,
             display_order: item_asset.display_order,
             item_asset_id: item_asset.id,
+        })
+    }
+
+    /// Attempt to download remote image bytes and generate a thumbnail WebP (fail-open).
+    async fn try_generate_remote_thumbnail(
+        db: &DatabaseConnection,
+        storage: &VaultStorage,
+        asset: &mut models::Model,
+        url: &str,
+    ) -> AppResult<()> {
+        let client = match reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .build()
+        {
+            Ok(c) => c,
+            Err(e) => {
+                log::warn!("HTTP client build error: {e}");
+                return Ok(());
+            }
+        };
+
+        let resp = match client.get(url).send().await {
+            Ok(r) if r.status().is_success() => r,
+            Ok(r) => {
+                log::warn!("Remote asset URL returned HTTP status {}: {url}", r.status());
+                return Ok(());
+            }
+            Err(e) => {
+                log::warn!("Failed to fetch remote image {url}: {e}");
+                return Ok(());
+            }
+        };
+
+        let bytes = match resp.bytes().await {
+            Ok(b) => b,
+            Err(e) => {
+                log::warn!("Failed to read remote image bytes {url}: {e}");
+                return Ok(());
+            }
+        };
+
+        let key = uuid::Uuid::new_v4().to_string();
+        let thumb_rel = storage.thumbnail_relative_path_for_key(&key);
+        let thumb_abs = storage.resolve(&thumb_rel);
+
+        match thumbnail::generate_thumbnail_from_bytes(&bytes, &thumb_abs) {
+            Ok(result) => {
+                let mut update_model: models::ActiveModel = asset.clone().into();
+                update_model.thumbnail_path = Set(Some(thumb_rel.clone()));
+                update_model.width = Set(Some(result.original_width as i32));
+                update_model.height = Set(Some(result.original_height as i32));
+                update_model.file_size_bytes = Set(Some(bytes.len() as i64));
+
+                match update_model.update(db).await {
+                    Ok(updated) => {
+                        *asset = updated;
+                        log::info!("Generated thumbnail for remote asset {}: {thumb_rel}", asset.id);
+                    }
+                    Err(e) => {
+                        log::warn!("Failed to update database for thumbnail of asset {}: {e}", asset.id);
+                    }
+                }
+            }
+            Err(e) => {
+                log::warn!("Failed to generate thumbnail for remote asset {}: {e}", asset.id);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Backfill missing thumbnails for existing remote assets.
+    pub async fn backfill_remote_thumbnails(
+        db: &DatabaseConnection,
+        storage: &VaultStorage,
+    ) -> AppResult<usize> {
+        let assets = models::Entity::find()
+            .filter(models::Column::SourceType.eq(SourceType::Remote.to_string()))
+            .filter(models::Column::SourceUrl.is_not_null())
+            .filter(models::Column::ThumbnailPath.is_null())
+            .all(db)
+            .await?;
+
+        let mut backfilled = 0;
+        for mut asset in assets {
+            if let Some(ref url) = asset.source_url.clone() {
+                let _ = Self::try_generate_remote_thumbnail(db, storage, &mut asset, url).await;
+                if asset.thumbnail_path.is_some() {
+                    backfilled += 1;
+                }
+            }
+        }
+
+        Ok(backfilled)
+    }
+
+    /// On-demand: Download the full-resolution remote file and store it in local cache.
+    pub async fn cache_remote_asset(
+        db: &DatabaseConnection,
+        storage: &VaultStorage,
+        asset_id: i32,
+    ) -> AppResult<AssetWithRole> {
+        let mut asset = Self::get_by_id(db, asset_id).await?;
+
+        let url = match asset.source_url.as_deref() {
+            Some(u) => u.to_string(),
+            None => {
+                return Err(AppError::Validation("Asset does not have a source URL".into()));
+            }
+        };
+
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(30))
+            .build()
+            .map_err(|e| AppError::Internal(format!("HTTP client error: {e}")))?;
+
+        let resp = client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| AppError::Internal(format!("Failed to fetch remote asset: {e}")))?;
+
+        if !resp.status().is_success() {
+            return Err(AppError::Internal(format!(
+                "Failed to fetch remote asset: HTTP status {}",
+                resp.status()
+            )));
+        }
+
+        let bytes = resp
+            .bytes()
+            .await
+            .map_err(|e| AppError::Internal(format!("Failed to read remote asset bytes: {e}")))?;
+
+        let ext = Path::new(&asset.original_filename)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("jpg");
+
+        let (cache_rel, _) = storage.save_cache_file(&bytes, ext)?;
+        let checksum = super::storage::compute_sha256(&bytes);
+        let file_size = bytes.len() as i64;
+
+        // Generate thumbnail if missing
+        let mut thumb_path = asset.thumbnail_path.clone();
+        if thumb_path.is_none() {
+            let key = uuid::Uuid::new_v4().to_string();
+            let thumb_rel = storage.thumbnail_relative_path_for_key(&key);
+            let thumb_abs = storage.resolve(&thumb_rel);
+            if let Ok(res) = thumbnail::generate_thumbnail_from_bytes(&bytes, &thumb_abs) {
+                thumb_path = Some(thumb_rel);
+                asset.width = Some(res.original_width as i32);
+                asset.height = Some(res.original_height as i32);
+            }
+        }
+
+        let mut update_model: models::ActiveModel = asset.clone().into();
+        update_model.local_cache_path = Set(Some(cache_rel));
+        update_model.file_size_bytes = Set(Some(file_size));
+        update_model.checksum = Set(Some(checksum));
+        update_model.state = Set(AssetState::Cached.to_string());
+        if let Some(t) = thumb_path {
+            update_model.thumbnail_path = Set(Some(t));
+        }
+
+        let updated_asset = update_model.update(db).await?;
+
+        // Find primary item_asset role
+        let link = item_asset::Entity::find()
+            .filter(item_asset::Column::AssetId.eq(asset_id))
+            .one(db)
+            .await?;
+
+        let (role, display_order, item_asset_id) = match link {
+            Some(l) => (l.role, l.display_order, l.id),
+            None => ("COVER".to_string(), None, 0),
+        };
+
+        Ok(AssetWithRole {
+            asset: updated_asset,
+            role,
+            display_order,
+            item_asset_id,
+        })
+    }
+
+    /// Evict local cache file for a remote asset (freeing disk space).
+    pub async fn evict_cache(
+        db: &DatabaseConnection,
+        storage: &VaultStorage,
+        asset_id: i32,
+    ) -> AppResult<AssetWithRole> {
+        let asset = Self::get_by_id(db, asset_id).await?;
+
+        if let Some(ref path) = asset.local_cache_path {
+            storage.delete_file(path)?;
+        }
+
+        let mut update_model: models::ActiveModel = asset.clone().into();
+        update_model.local_cache_path = Set(None);
+        update_model.state = Set(AssetState::Ready.to_string());
+
+        let updated_asset = update_model.update(db).await?;
+
+        let link = item_asset::Entity::find()
+            .filter(item_asset::Column::AssetId.eq(asset_id))
+            .one(db)
+            .await?;
+
+        let (role, display_order, item_asset_id) = match link {
+            Some(l) => (l.role, l.display_order, l.id),
+            None => ("COVER".to_string(), None, 0),
+        };
+
+        Ok(AssetWithRole {
+            asset: updated_asset,
+            role,
+            display_order,
+            item_asset_id,
         })
     }
 
@@ -359,9 +588,6 @@ impl AssetService {
             storage.delete_file(path)?;
         }
         if let Some(ref path) = asset.thumbnail_path {
-            storage.delete_file(path)?;
-        }
-        if let Some(ref path) = asset.preview_path {
             storage.delete_file(path)?;
         }
         if let Some(ref path) = asset.local_cache_path {
