@@ -21,19 +21,19 @@ export async function resolveReferences(
     });
 }
 
-/** Search items in a target collection for the reference picker. */
+/** Search for items in a target collection for the reference picker / modal. */
 export async function searchReferenceTargets(
     collectionId: number,
     query?: string,
     excludeIds?: number[],
-    limit?: number,
+    limit = 50,
 ): Promise<ReferencedItem[]> {
     return tauriInvoke<ReferencedItem[]>("search_reference_targets", {
         dto: {
             collection_id: collectionId,
             query: query || null,
             exclude_ids: excludeIds && excludeIds.length > 0 ? excludeIds : null,
-            limit: limit ?? null,
+            limit,
         },
     });
 }

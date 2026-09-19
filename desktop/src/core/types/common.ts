@@ -84,6 +84,12 @@ export interface ReferencedItem {
     collection_id: number;
     collection_name: string;
     collection_icon: string | null;
+    /** Thumbnail path for the item's COVER asset, or null if none. */
+    thumbnail_path: string | null;
+    /** Unix timestamp (seconds) — when the item was created. */
+    created_at: number;
+    /** Unix timestamp (seconds) — when the item was last updated. */
+    updated_at: number;
 }
 
 /** A back-reference — an item that references the current item. */

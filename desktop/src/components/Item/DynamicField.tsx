@@ -265,12 +265,16 @@ export function DynamicField({ attribute, value, onChange, className }: DynamicF
             }
 
             case "reference": {
-                // Parse target_collection_id from attribute options
+                // Parse target_collection_id and allow_multiple from attribute options
                 let targetCollectionId: number | null = null;
+                let allowMultiple = true; // default: preserve existing multi-reference behavior
                 if (attribute.options) {
                     try {
                         const parsed = JSON.parse(attribute.options);
                         targetCollectionId = parsed?.target_collection_id ?? null;
+                        if (typeof parsed?.allow_multiple === "boolean") {
+                            allowMultiple = parsed.allow_multiple;
+                        }
                     } catch (e) {
                         console.error("Failed to parse reference options:", e);
                     }
@@ -291,6 +295,7 @@ export function DynamicField({ attribute, value, onChange, className }: DynamicF
                         attributeKey={attribute.key}
                         targetCollectionId={targetCollectionId}
                         value={referenceIds}
+                        allowMultiple={allowMultiple}
                         onChange={onChange}
                     />
                 );

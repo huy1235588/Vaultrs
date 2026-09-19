@@ -10,6 +10,12 @@ pub struct ReferencedItem {
     pub collection_id: i32,
     pub collection_name: String,
     pub collection_icon: Option<String>,
+    /// Thumbnail path for the item's COVER asset, if one exists.
+    pub thumbnail_path: Option<String>,
+    /// Unix timestamp (seconds) when the item was created.
+    pub created_at: i64,
+    /// Unix timestamp (seconds) when the item was last updated.
+    pub updated_at: i64,
 }
 
 /// A back-reference — an item from another collection that references the target item.

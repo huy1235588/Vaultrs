@@ -81,7 +81,7 @@ impl RelationService {
             });
         }
 
-        // 3. Batch-query all referenced items + their collection data
+        // 3. Batch-query all referenced items + their collection data + COVER thumbnail
         all_ids.sort_unstable();
         all_ids.dedup();
 
@@ -93,8 +93,13 @@ impl RelationService {
             .join(", ");
 
         let sql = format!(
-            "SELECT i.id, i.title, i.collection_id, c.name AS collection_name, c.icon AS collection_icon \
-             FROM items i JOIN collections c ON i.collection_id = c.id \
+            "SELECT i.id, i.title, i.collection_id, i.created_at, i.updated_at, \
+             c.name AS collection_name, c.icon AS collection_icon, \
+             a.thumbnail_path \
+             FROM items i \
+             JOIN collections c ON i.collection_id = c.id \
+             LEFT JOIN item_assets ia ON ia.item_id = i.id AND ia.role = 'COVER' \
+             LEFT JOIN assets a ON a.id = ia.asset_id \
              WHERE i.id IN ({placeholders})"
         );
 
@@ -120,6 +125,9 @@ impl RelationService {
                     collection_id: row.try_get("", "collection_id").unwrap_or(0),
                     collection_name: row.try_get("", "collection_name").unwrap_or_default(),
                     collection_icon: row.try_get("", "collection_icon").ok(),
+                    thumbnail_path: row.try_get("", "thumbnail_path").ok(),
+                    created_at: row.try_get("", "created_at").unwrap_or(0),
+                    updated_at: row.try_get("", "updated_at").unwrap_or(0),
                 },
             );
         }
@@ -136,6 +144,9 @@ impl RelationService {
                         collection_id: item.collection_id,
                         collection_name: item.collection_name.clone(),
                         collection_icon: item.collection_icon.clone(),
+                        thumbnail_path: item.thumbnail_path.clone(),
+                        created_at: item.created_at,
+                        updated_at: item.updated_at,
                     })
                 })
                 .collect();
@@ -156,7 +167,7 @@ impl RelationService {
         exclude_ids: Option<Vec<i32>>,
         limit: Option<u64>,
     ) -> AppResult<Vec<ReferencedItem>> {
-        let limit = limit.unwrap_or(20).min(50);
+        let limit = limit.unwrap_or(50).min(200);
         let mut conditions = vec!["i.collection_id = ?1".to_string()];
         let mut values: Vec<sea_orm::Value> = vec![collection_id.into()];
         let mut param_idx: usize = 2;
@@ -192,8 +203,13 @@ impl RelationService {
 
         let where_clause = conditions.join(" AND ");
         let sql = format!(
-            "SELECT i.id, i.title, i.collection_id, c.name AS collection_name, c.icon AS collection_icon \
-             FROM items i JOIN collections c ON i.collection_id = c.id \
+            "SELECT i.id, i.title, i.collection_id, i.created_at, i.updated_at, \
+             c.name AS collection_name, c.icon AS collection_icon, \
+             a.thumbnail_path \
+             FROM items i \
+             JOIN collections c ON i.collection_id = c.id \
+             LEFT JOIN item_assets ia ON ia.item_id = i.id AND ia.role = 'COVER' \
+             LEFT JOIN assets a ON a.id = ia.asset_id \
              WHERE {where_clause} \
              ORDER BY i.title ASC \
              LIMIT {limit}"
@@ -215,6 +231,9 @@ impl RelationService {
                 collection_id: row.try_get("", "collection_id").unwrap_or(0),
                 collection_name: row.try_get("", "collection_name").unwrap_or_default(),
                 collection_icon: row.try_get("", "collection_icon").ok(),
+                thumbnail_path: row.try_get("", "thumbnail_path").ok(),
+                created_at: row.try_get("", "created_at").unwrap_or(0),
+                updated_at: row.try_get("", "updated_at").unwrap_or(0),
             })
             .collect();
 
