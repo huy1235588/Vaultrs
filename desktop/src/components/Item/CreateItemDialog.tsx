@@ -14,14 +14,15 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { Item } from "@/core/types/common";
 
 interface CreateItemDialogProps {
     collectionId: number;
     collectionName: string;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** Called after successful creation so parent can refresh. */
-    onCreated?: () => void;
+    /** Called after successful creation with the newly created item. */
+    onCreated?: (item: Item) => void;
 }
 
 export function CreateItemDialog({
@@ -50,13 +51,13 @@ export function CreateItemDialog({
         setError(null);
 
         try {
-            await itemService.createItem({
+            const newItem = await itemService.createItem({
                 collection_id: collectionId,
                 title: title.trim(),
             });
             reset();
             onOpenChange(false);
-            onCreated?.();
+            onCreated?.(newItem);
         } catch (err) {
             const message =
                 err instanceof Error ? err.message : "Failed to create item";

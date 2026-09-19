@@ -14,6 +14,7 @@ import {
     X,
 } from "lucide-react";
 import { useCollections } from "@/core/context/CollectionContext";
+import { useItem } from "@/core/context/ItemContext";
 import { useCollectionSettings } from "@/core/hooks/useCollectionSettings";
 import { useCollectionViewPrefs } from "@/core/hooks/useCollectionViewPrefs";
 import { useDebounce } from "@/core/hooks/useDebounce";
@@ -51,6 +52,7 @@ interface CollectionPageProps {
 
 function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps) {
     const { selectedCollection, setActiveSubView } = useCollections();
+    const { selectItem } = useItem();
     const [createItemOpen, setCreateItemOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
@@ -278,7 +280,12 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
                 collectionName={selectedCollection.name}
                 open={createItemOpen}
                 onOpenChange={setCreateItemOpen}
-                onCreated={() => setRefreshKey((k) => k + 1)}
+                onCreated={(item) => {
+                    setRefreshKey((k) => k + 1);
+                    if (item?.id) {
+                        selectItem(item.id, true);
+                    }
+                }}
             />
 
             {/* ═══ Delete collection dialog ═══ */}

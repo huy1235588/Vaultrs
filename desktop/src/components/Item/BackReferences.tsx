@@ -2,13 +2,17 @@
  * BackReferences — Panel showing items from other collections that reference the current item.
  *
  * Displayed in the ItemDetailPage sidebar to reveal reverse relationships
- * (e.g., which Films reference a given Actor).
+ * (e.g., which Films reference a given Actor), complete with cover thumbnails
+ * and direct click navigation.
  */
 import { useEffect, useState } from "react";
 import { ArrowUpRight, GitBranch, Loader2 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
+import { useItem } from "@/core/context/ItemContext";
 import * as relationService from "@/core/api/relationService";
-import type { BackReference } from "@/core/types/common";
+import * as assetService from "@/core/api/assetService";
+import { resolveAssetUrlSync } from "@/core/utils/assetResolver";
+import type { Asset, BackReference } from "@/core/types/common";
 import { cn } from "@/lib/utils";
 
 interface BackReferencesProps {
@@ -17,8 +21,19 @@ interface BackReferencesProps {
     className?: string;
 }
 
+function getCoverUrl(asset: Asset | null): string | null {
+    if (!asset || asset.state !== "READY") return null;
+    if (asset.source_type === "REMOTE" && asset.source_url) {
+        return asset.source_url;
+    }
+    const path = asset.thumbnail_path || asset.relative_path;
+    return path ? resolveAssetUrlSync(path) : null;
+}
+
 export function BackReferences({ itemId, className }: BackReferencesProps) {
+    const { selectItem } = useItem();
     const [backRefs, setBackRefs] = useState<BackReference[]>([]);
+    const [covers, setCovers] = useState<Record<number, Asset | null>>({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -28,8 +43,18 @@ export function BackReferences({ itemId, className }: BackReferencesProps) {
 
         relationService
             .getBackReferences(itemId)
-            .then((refs) => {
+            .then(async (refs) => {
                 setBackRefs(refs);
+
+                if (refs.length > 0) {
+                    try {
+                        const uniqueIds = Array.from(new Set(refs.map((r) => r.item_id)));
+                        const batch = await assetService.getCoversBatch(uniqueIds);
+                        setCovers(batch);
+                    } catch (err) {
+                        console.error("Failed to load back-reference covers:", err);
+                    }
+                }
             })
             .catch((err) => {
                 console.error("Failed to load back-references:", err);
@@ -84,7 +109,7 @@ export function BackReferences({ itemId, className }: BackReferencesProps) {
             ) : (
                 <div className="space-y-3">
                     {Object.entries(grouped).map(([collId, group]) => (
-                        <div key={collId} className="space-y-1">
+                        <div key={collId} className="space-y-1.5">
                             {/* Collection header */}
                             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                                 <span className="text-sm leading-none">
@@ -94,20 +119,48 @@ export function BackReferences({ itemId, className }: BackReferencesProps) {
                             </div>
 
                             {/* Items in this collection */}
-                            <div className="space-y-0.5 pl-1">
-                                {group.items.map((ref_) => (
-                                    <button
-                                        key={`${ref_.item_id}-${ref_.attribute_name}`}
-                                        type="button"
-                                        className="group flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs transition-colors hover:bg-accent"
-                                        title={`via "${ref_.attribute_name}" field`}
-                                    >
-                                        <span className="flex-1 truncate font-medium text-foreground">
-                                            {ref_.item_title}
-                                        </span>
-                                        <ArrowUpRight className="size-3 flex-shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                                    </button>
-                                ))}
+                            <div className="space-y-1">
+                                {group.items.map((ref_) => {
+                                    const coverAsset = covers[ref_.item_id] ?? null;
+                                    const coverUrl = getCoverUrl(coverAsset);
+
+                                    return (
+                                        <button
+                                            key={`${ref_.item_id}-${ref_.attribute_name}`}
+                                            type="button"
+                                            onClick={() => selectItem(ref_.item_id, false, true)}
+                                            className="group flex w-full items-center gap-2.5 rounded-lg border border-border/40 bg-card/40 p-1.5 text-left text-xs transition-all hover:border-primary/40 hover:bg-accent/50"
+                                            title={`via "${ref_.attribute_name}" field`}
+                                        >
+                                            {/* Thumbnail 32x32 */}
+                                            <div className="relative size-8 shrink-0 overflow-hidden rounded-md border border-border/50 bg-muted/40 flex items-center justify-center">
+                                                {coverUrl ? (
+                                                    <img
+                                                        src={coverUrl}
+                                                        alt=""
+                                                        className="size-full object-cover"
+                                                    />
+                                                ) : (
+                                                    <span className="text-sm select-none opacity-80">
+                                                        {group.icon || "📁"}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {/* Titles */}
+                                            <div className="flex-1 min-w-0">
+                                                <div className="truncate font-semibold text-foreground group-hover:text-primary transition-colors">
+                                                    {ref_.item_title}
+                                                </div>
+                                                <div className="truncate text-[10px] text-muted-foreground">
+                                                    via &ldquo;{ref_.attribute_name}&rdquo;
+                                                </div>
+                                            </div>
+
+                                            <ArrowUpRight className="size-3.5 flex-shrink-0 text-muted-foreground/40 transition-all group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
                     ))}

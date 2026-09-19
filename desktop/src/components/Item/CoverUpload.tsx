@@ -47,6 +47,8 @@ interface CoverUploadProps {
     onCoverChange: (cover: Asset | null) => void;
     /** Resolve a relative vault path to a displayable URL. */
     resolveAssetUrl: (relativePath: string) => string;
+    /** In read-only mode, hides upload inputs and hover action buttons. If no cover exists, renders null. */
+    readOnly?: boolean;
 }
 
 // ── Dimension helpers ───────────────────────────────────────────────
@@ -136,6 +138,7 @@ export function CoverUpload({
     itemId,
     onCoverChange,
     resolveAssetUrl,
+    readOnly = false,
 }: CoverUploadProps) {
     const [isDragOver, setIsDragOver] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
@@ -291,19 +294,20 @@ export function CoverUpload({
     // ═══════════════════════════════════════════════════════════════════
 
     if (cover && cover.state === "READY") {
+        // For hero banners, prioritize full-resolution relative_path over low-res thumbnail_path
         const coverUrl =
             cover.source_type === "REMOTE"
                 ? cover.source_url
-                : cover.thumbnail_path
-                    ? resolveAssetUrl(cover.thumbnail_path)
-                    : cover.relative_path
-                        ? resolveAssetUrl(cover.relative_path)
+                : cover.relative_path
+                    ? resolveAssetUrl(cover.relative_path)
+                    : cover.thumbnail_path
+                        ? resolveAssetUrl(cover.thumbnail_path)
                         : null;
 
         const showImage = coverUrl && !imageFailed;
 
         return (
-            <div className="space-y-2.5 animate-fade-in-up">
+            <div key={cover.id} className="space-y-2.5 animate-fade-in-up">
                 <div
                     className="group relative w-full overflow-hidden rounded-xl border border-border/50 bg-muted/30 shadow-sm transition-all duration-300 max-h-[550px]"
                     style={
@@ -328,10 +332,20 @@ export function CoverUpload({
 
                             {/* Foreground — full image with its true natural aspect ratio */}
                             <img
+                                ref={(node) => {
+                                    if (node && node.complete && node.naturalWidth > 0 && !imageLoaded) {
+                                        setNaturalSize({
+                                            w: node.naturalWidth,
+                                            h: node.naturalHeight,
+                                        });
+                                        setImageLoaded(true);
+                                    }
+                                }}
                                 src={coverUrl}
                                 alt="Cover"
                                 className={cn(
-                                    "relative h-full w-full object-contain drop-shadow-lg transition-all duration-500 ease-out group-hover:scale-[1.015]",
+                                    "relative h-full w-full object-contain drop-shadow-lg transition-all duration-500 ease-out",
+                                    !readOnly && "group-hover:scale-[1.015]",
                                     imageLoaded ? "opacity-100" : "opacity-0",
                                 )}
                                 draggable={false}
@@ -382,39 +396,41 @@ export function CoverUpload({
                         )}
                     </div>
 
-                    {/* Overlay actions — visible on hover */}
-                    <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/0 opacity-0 transition-all duration-300 group-hover:bg-black/40 group-hover:opacity-100 group-hover:backdrop-blur-[2px]">
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    className="gap-1.5 rounded-lg border border-white/10 bg-white/15 text-white shadow-xl backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-white/25 hover:text-white active:scale-95"
-                                    onClick={handleRemoveCover}
-                                    disabled={isUploading}
-                                >
-                                    <RefreshCw className="size-3.5" />
-                                    Change
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Replace cover image</TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    variant="destructive"
-                                    size="sm"
-                                    className="gap-1.5 rounded-lg shadow-xl transition-all duration-200 hover:scale-105 active:scale-95"
-                                    onClick={handleRemoveCover}
-                                    disabled={isUploading}
-                                >
-                                    <X className="size-3.5" />
-                                    Remove
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Remove cover image</TooltipContent>
-                        </Tooltip>
-                    </div>
+                    {/* Overlay actions — visible on hover in edit mode only */}
+                    {!readOnly && (
+                        <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/0 opacity-0 transition-all duration-300 group-hover:bg-black/40 group-hover:opacity-100 group-hover:backdrop-blur-[2px]">
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        className="gap-1.5 rounded-lg border border-white/10 bg-white/15 text-white shadow-xl backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-white/25 hover:text-white active:scale-95"
+                                        onClick={handleRemoveCover}
+                                        disabled={isUploading}
+                                    >
+                                        <RefreshCw className="size-3.5" />
+                                        Change
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Replace cover image</TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        className="gap-1.5 rounded-lg shadow-xl transition-all duration-200 hover:scale-105 active:scale-95"
+                                        onClick={handleRemoveCover}
+                                        disabled={isUploading}
+                                    >
+                                        <X className="size-3.5" />
+                                        Remove
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Remove cover image</TooltipContent>
+                            </Tooltip>
+                        </div>
+                    )}
 
                     {/* Error toast — bottom overlay */}
                     {error && (
@@ -434,6 +450,11 @@ export function CoverUpload({
                 </div>
             </div>
         );
+    }
+
+    // In read-only mode, if there is no cover image, hide completely
+    if (readOnly) {
+        return null;
     }
 
     // ═══════════════════════════════════════════════════════════════════
