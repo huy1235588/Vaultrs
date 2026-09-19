@@ -226,18 +226,14 @@ flowchart TD
     │   │   └── ...
     │   └── ...
     │
-    ├── thumbnails/                      # Thumbnail cho tất cả Asset (LOCAL + REMOTE đã cache)
-    │   ├── <hash_prefix>/
-    │   │   ├── <checksum>_thumb.<ext>
-    │   │   └── ...
-    │   └── ...
-    │
-    └── previews/                        # Preview cho tất cả Asset
+    └── thumbnails/                      # Thumbnail cho tất cả Asset (LOCAL + REMOTE WebP)
         ├── <hash_prefix>/
-        │   ├── <checksum>_preview.<ext>
+        │   ├── <checksum>_thumb.<ext>
         │   └── ...
         └── ...
 ```
+
+> **Ghi chú kiến trúc (ADR-0007):** Thư mục `previews/` và trường `preview_path` đã được bãi bỏ theo quyết định tối ưu dung lượng đĩa. Khi xem chi tiết, ứng dụng đọc trực tiếp từ file gốc (`relative_path`) hoặc URL (`source_url`).
 
 ### 5.2 Quy tắc đặt tên file
 
@@ -246,7 +242,6 @@ flowchart TD
 | File gốc (LOCAL) | `<checksum>.<ext>`              | `a1b2c3d4e5f6.jpg`                      | `relative_path`               |
 | Cache (REMOTE)   | `<checksum>.<ext>`              | `f6e5d4c3b2a1.png`                      | `local_cache_path`            |
 | Thumbnail        | `<checksum>_thumb.<ext>`        | `a1b2c3d4e5f6_thumb.jpg`                | `thumbnail_path`              |
-| Preview          | `<checksum>_preview.<ext>`      | `a1b2c3d4e5f6_preview.jpg`              | `preview_path`                |
 
 **Lý do dùng checksum làm tên file:**
 - Tự nhiên deduplicate — hai file giống nhau có cùng checksum, chỉ lưu một lần.
@@ -262,7 +257,6 @@ Mọi đường dẫn lưu trong DB đều **tương đối so với `<vault_roo
 | `relative_path`    | `assets/a1/a1b2c3d4e5f6.jpg`          | `<vault_root>/storage/assets/a1/a1b2c3d4e5f6.jpg`        |
 | `local_cache_path` | `cache/f6/f6e5d4c3b2a1.png`           | `<vault_root>/storage/cache/f6/f6e5d4c3b2a1.png`         |
 | `thumbnail_path`   | `thumbnails/a1/a1b2c3d4e5f6_thumb.jpg`| `<vault_root>/storage/thumbnails/a1/a1b2c3d4e5f6_thumb.jpg`|
-| `preview_path`     | `previews/a1/a1b2c3d4e5f6_preview.jpg`| `<vault_root>/storage/previews/a1/a1b2c3d4e5f6_preview.jpg`|
 
 ---
 
@@ -274,7 +268,7 @@ Mọi đường dẫn lưu trong DB đều **tương đối so với `<vault_roo
 | ---------------------- | ----------------------------------------------- | ------------------------------------------------ |
 | Phát hiện orphan       | Không còn ItemAsset nào trỏ tới Asset            | Giống LOCAL                                      |
 | Xoá bản ghi DB         | Đánh dấu `state = DELETED`                      | Giống LOCAL                                      |
-| Xoá file cục bộ        | Xoá `relative_path` + Thumbnail + Preview       | Xoá `local_cache_path` + Thumbnail + Preview     |
+| Xoá file cục bộ        | Xoá `relative_path` + Thumbnail                 | Xoá `local_cache_path` + Thumbnail               |
 | Tài nguyên ngoài       | Không có                                        | `source_url` vẫn tồn tại trên Internet — không ảnh hưởng |
 | Dọn dẹp DB             | Xoá bản ghi Asset khỏi DB                       | Giống LOCAL                                      |
 
@@ -286,8 +280,8 @@ flowchart TD
     B --> C["Đánh dấu state = DELETED"]
     C --> D{source_type?}
 
-    D -->|LOCAL| E["Xoá: relative_path\nthumbnail_path\npreview_path"]
-    D -->|REMOTE| F["Xoá: local_cache_path\nthumbnail_path\npreview_path\n(giữ source_url trong bản ghi)"]
+    D -->|LOCAL| E["Xoá: relative_path\nthumbnail_path"]
+    D -->|REMOTE| F["Xoá: local_cache_path\nthumbnail_path\n(giữ source_url trong bản ghi)"]
 
     E --> G["Xoá bản ghi Asset khỏi DB"]
     F --> G
