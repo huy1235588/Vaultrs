@@ -1,15 +1,10 @@
 /**
  * ItemDetailPage — Container and router for displaying an item in View Mode or Edit Mode.
- *
- * Delegates presentation and state to:
- *  - ItemDetailView: Read-only presentation with clean layout, filled fields, and click navigation.
- *  - ItemDetailEdit: In-place editable form with validation, save/cancel protection, and DynamicField inputs.
  */
 import { useCallback, useState } from "react";
-import { useItem } from "@/core/context/ItemContext";
-import { ItemDetailView } from "@/components/Item/ItemDetailView";
-import { ItemDetailEdit } from "@/components/Item/ItemDetailEdit";
 import { FileQuestion } from "lucide-react";
+import { useItem } from "@/core/context/ItemContext";
+import { ItemDetailEdit, ItemDetailView } from "@/features/items";
 
 export function ItemDetailPage() {
     const { selectedItem, isEditing } = useItem();

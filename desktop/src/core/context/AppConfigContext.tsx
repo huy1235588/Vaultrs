@@ -10,45 +10,30 @@ import {
     type ReactNode,
 } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import * as appSettingsService from "@/core/api/appSettingsService";
-import type {
-    AppSettingsDto,
-    RecentVaultDto,
-    VaultDirectoryStatus,
-} from "@/core/api/appSettingsService";
+import {
+    appSettingsService,
+    type AppSettingsDto,
+    type RecentVaultDto,
+    type VaultDirectoryStatus,
+} from "@/features/vault";
 import { initAssetResolver } from "@/core/utils/assetResolver";
 
 interface AppConfigContextValue {
-    /** Current configured root vault path (null if not yet set). */
     vaultRootPath: string | null;
-    /** Whether an active vault database is currently loaded and queryable. */
     isVaultLoaded: boolean;
-    /** Path to the SQLite database file inside the vault. */
     dbPath: string | null;
-    /** Path to the assets storage directory inside the vault. */
     storageDir: string | null;
-    /** List of recent vaults opened on this machine. */
     recentVaults: RecentVaultDto[];
-    /** Path to unreachable vault if disconnected on startup. */
     unreachableVaultPath: string | null;
-    /** Loading state while fetching or switching vault configuration. */
     loading: boolean;
-    /** Error message, if any occurred during vault operations. */
     error: string | null;
-    /** Global App Settings modal visibility. */
     settingsOpen: boolean;
     setSettingsOpen: (open: boolean) => void;
-    /** Refresh settings from backend. */
     refreshSettings: () => Promise<void>;
-    /** Initialize or switch to a specific vault directory path. */
     selectVault: (path: string) => Promise<void>;
-    /** Validate candidate folder status. */
     validateFolder: (path: string) => Promise<VaultDirectoryStatus>;
-    /** Remove an entry from recent vaults. */
     removeRecentVault: (path: string) => Promise<void>;
-    /** Open native OS directory picker dialog and return selected path. */
     chooseFolder: () => Promise<string | null>;
-    /** Open the active vault root directory in the OS file manager. */
     revealInExplorer: () => Promise<void>;
 }
 
@@ -88,7 +73,6 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
         refreshSettings();
     }, [refreshSettings]);
 
-    // Keyboard shortcut ⌘, or Ctrl+, to toggle App Settings
     useEffect(() => {
         function handleKeyDown(e: KeyboardEvent) {
             if ((e.metaKey || e.ctrlKey) && e.key === ",") {

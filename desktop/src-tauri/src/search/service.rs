@@ -6,9 +6,7 @@
 use sea_orm::{ConnectionTrait, DatabaseConnection, FromQueryResult, Statement};
 use serde::{Deserialize, Serialize};
 
-use crate::core::error::AppError;
 use crate::core::result::AppResult;
-use crate::items::models::Model as ItemModel;
 
 /// Search query parameters.
 #[derive(Debug, Deserialize)]
@@ -165,10 +163,7 @@ impl SearchService {
         };
 
         let total: u64 = count_result
-            .map(|row| {
-                use sea_orm::QueryResult;
-                row.try_get::<i64>("", "count").unwrap_or(0) as u64
-            })
+            .map(|row| row.try_get::<i64>("", "count").unwrap_or(0) as u64)
             .unwrap_or(0);
 
         // Get search results

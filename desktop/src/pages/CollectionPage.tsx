@@ -15,14 +15,14 @@ import {
 } from "lucide-react";
 import { useCollections } from "@/core/context/CollectionContext";
 import { useItem } from "@/core/context/ItemContext";
-import { useCollectionSettings } from "@/core/hooks/useCollectionSettings";
-import { useCollectionViewPrefs } from "@/core/hooks/useCollectionViewPrefs";
 import { useDebounce } from "@/core/hooks/useDebounce";
-import ItemTable from "@/components/Item/ItemTable";
-import { ItemGrid } from "@/components/Item/ItemGrid";
-import { CreateItemDialog } from "@/components/Item/CreateItemDialog";
-import { DeleteCollectionDialog } from "@/components/Collection/DeleteCollectionDialog";
-import { ViewOptionsDrawer } from "@/components/Collection/ViewOptionsDrawer";
+import {
+    DeleteCollectionDialog,
+    ViewOptionsDrawer,
+    useCollectionSettings,
+    useCollectionViewPrefs,
+} from "@/features/collections";
+import { CreateItemDialog, ItemGrid, ItemTable } from "@/features/items";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -41,12 +41,7 @@ import {
 import type { SortField, SortOrder } from "@/core/types/common";
 
 interface CollectionPageProps {
-    /**
-     * Mutable ref that the parent (App) can use to trigger opening
-     * the "Create Item" dialog from the header button.
-     */
     onAddItemRef?: React.MutableRefObject<(() => void) | null>;
-    /** Optional ref for backwards compatibility. */
     onOpenSettingsRef?: React.MutableRefObject<(() => void) | null>;
 }
 
@@ -58,10 +53,8 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
     const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
     const [refreshKey, setRefreshKey] = useState(0);
 
-    // --- Collection Settings ---
     const { settings } = useCollectionSettings(selectedCollection?.id);
 
-    // --- Per-collection view preferences (viewMode, sortField, sortOrder, cardWidth, cardHeight, info display) ---
     const {
         viewMode, setViewMode,
         sortField, setSortField,
@@ -76,16 +69,13 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
         resetDefaults,
     } = useCollectionViewPrefs(selectedCollection?.id, settings);
 
-    // --- Filter State ---
     const [filterInput, setFilterInput] = useState("");
     const debouncedFilter = useDebounce(filterInput, 300);
 
-    // Track filtered total from child component
     const [filteredTotal, setFilteredTotal] = useState<number | undefined>(
         undefined,
     );
 
-    // Clear filter input when switching collections
     const prevCollectionIdRef = useRef<number | undefined>(undefined);
     useEffect(() => {
         if (!selectedCollection) return;
@@ -94,7 +84,6 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
         setFilterInput("");
     }, [selectedCollection]);
 
-    // Expose the open-dialog function to the parent via ref
     useEffect(() => {
         if (onAddItemRef) {
             onAddItemRef.current = () => setCreateItemOpen(true);
@@ -104,7 +93,6 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
         }
     }, [onAddItemRef]);
 
-    // Backwards compatibility for settings opener
     useEffect(() => {
         if (onOpenSettingsRef) {
             onOpenSettingsRef.current = () => setActiveSubView("settings");
@@ -119,7 +107,6 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
         setSortOrder(order);
     };
 
-    // Safety check — this page should only render when a collection is selected
     if (!selectedCollection) return null;
 
     const hasFilter = filterInput.trim().length > 0;
@@ -133,7 +120,6 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
                         <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/50 bg-gradient-to-br from-muted/60 to-muted/20 text-2xl leading-none shadow-sm">
                             {selectedCollection.icon || "📁"}
                         </span>
-                        {/* Gradient accent dot */}
                         <span className="absolute -bottom-0.5 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full bg-gradient-to-r from-primary/60 to-orange-400/60" />
                     </div>
                     <div>
@@ -149,7 +135,6 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
                 </div>
 
                 <div className="flex items-center gap-2">
-                    {/* View Options Drawer trigger button */}
                     <Button
                         variant="outline"
                         size="sm"
@@ -164,7 +149,6 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
                         </Badge>
                     </Button>
 
-                    {/* Dropdown Menu */}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button
@@ -274,7 +258,6 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
                 )}
             </div>
 
-            {/* ═══ Create item dialog ═══ */}
             <CreateItemDialog
                 collectionId={selectedCollection.id}
                 collectionName={selectedCollection.name}
@@ -288,14 +271,12 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
                 }}
             />
 
-            {/* ═══ Delete collection dialog ═══ */}
             <DeleteCollectionDialog
                 collection={selectedCollection}
                 open={deleteOpen}
                 onOpenChange={setDeleteOpen}
             />
 
-            {/* ═══ View & Sort Options Drawer ═══ */}
             <ViewOptionsDrawer
                 open={viewOptionsOpen}
                 onOpenChange={setViewOptionsOpen}

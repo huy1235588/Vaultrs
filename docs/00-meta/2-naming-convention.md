@@ -439,13 +439,14 @@ let attr = get_attribute();       // Dùng 'attribute'
 
 Tên module trong code có thể khác với thuật ngữ domain do lý do lịch sử. Bảng dưới thống nhất:
 
-| Module code (Rust) | Module code (React) | Thuật ngữ Domain | Mô tả                          |
-| ------------------- | -------------------- | ----------------- | -------------------------------- |
-| `collections/`      | `modules/vault/`     | **Collection**    | Quản lý bộ sưu tập              |
-| `items/`            | `modules/entry/`     | **Item**          | Quản lý bản ghi                  |
-| `custom_fields/`    | —                    | **Attribute**     | Quản lý trường dữ liệu tuỳ chỉnh |
-| `relations/`        | —                    | **Relation**      | Liên kết cross-collection        |
-| `search/`           | —                    | **Search**        | FTS5 indexing và query           |
+| Module code (Rust) | Feature code (React)      | Thuật ngữ Domain      | Mô tả                                              |
+| ------------------ | ------------------------- | --------------------- | -------------------------------------------------- |
+| `collections/`     | `features/collections/`   | **Collection**        | Quản lý bộ sưu tập & cấu hình hiển thị/media       |
+| `custom_fields/`   | `features/collections/`   | **Attribute**         | Quản lý schema trường dữ liệu tuỳ chỉnh            |
+| `items/`           | `features/items/`         | **Item** & **Asset**  | Quản lý bản ghi, hiển thị List/Grid & ảnh bìa/file |
+| `relations/`       | `features/items/`         | **Item Reference**    | Liên kết chéo giữa các Item                        |
+| `search/`          | `features/search/`        | **Search**            | Tìm kiếm toàn cục FTS5 (Ctrl+K)                    |
+| `app_settings/`    | `features/vault/`         | **Vault**             | Quản lý thư mục gốc Vault & cấu hình ứng dụng      |
 
 > 💡 **Khi đặt tên:** Ưu tiên dùng thuật ngữ domain (`Collection`, `Item`, `Attribute`) trong tài liệu, comments, và variable names. Tên module/thư mục giữ nguyên để tránh breaking changes.
 

@@ -42,5 +42,33 @@ export default defineConfig({
         sourcemap: !!process.env.TAURI_DEBUG,
         // Don't minify for debug builds
         minify: !process.env.TAURI_DEBUG ? "oxc" : false,
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: "react-vendor",
+                            test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                        },
+                        {
+                            name: "radix-ui",
+                            test: /[\\/]node_modules[\\/]@radix-ui[\\/]/,
+                        },
+                        {
+                            name: "lucide",
+                            test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
+                        },
+                        {
+                            name: "tanstack",
+                            test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+                        },
+                        {
+                            name: "tauri",
+                            test: /[\\/]node_modules[\\/]@tauri-apps[\\/]/,
+                        },
+                    ],
+                },
+            },
+        },
     },
 });

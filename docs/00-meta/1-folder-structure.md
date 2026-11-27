@@ -265,174 +265,117 @@ pub async fn unlock_vault(path: String, password: String) -> Result<Vault, Strin
 
 ## 4. ⚛️ Thư mục `desktop/src/` (Frontend React)
 
-Frontend React với TypeScript, tổ chức theo **Module-based Architecture**.
+Frontend React với TypeScript, tổ chức theo **Feature-based Architecture** với chiều phụ thuộc một chiều:
+`pages/ & layouts/` ──► `features/*` (chỉ import qua `index.ts`) ──► `components/ & core/`.
 
 ```
 desktop/src/
 ├── main.tsx                 # Entry point
-├── App.tsx                  # Root component & routing
+├── App.tsx                  # Root component & providers
 ├── index.css                # Global styles & design tokens
-├── vite-env.d.ts            # Vite type definitions
 │
-├── core/                    # 🔧 Core utilities (shared)
-│   ├── api/                 # Tauri API wrapper
-│   │   ├── index.ts
-│   │   └── tauri.ts         # invoke wrapper
-│   ├── hooks/               # Shared hooks
-│   │   ├── useLocalStorage.ts
-│   │   └── useDebounce.ts
-│   ├── types/               # Shared types
-│   │   └── common.ts
-│   └── utils/               # Shared utilities
-│       ├── validation.ts
-│       └── formatting.ts
+├── components/              # 🧩 Pure Generic UI Components (không chứa logic nghiệp vụ)
+│   ├── ui/                  # shadcn/ui primitives (button, dialog, input, sheet, table...)
+│   └── UnsavedChangesDialog.tsx
 │
-├── components/              # 🧩 Shared UI Components
-│   ├── Button/
-│   │   ├── Button.tsx
-│   │   ├── Button.css
-│   │   └── index.ts
-│   ├── Input/
-│   ├── Modal/
-│   ├── Card/
-│   ├── Toast/
-│   └── Layout/
-│       ├── Header.tsx
-│       ├── Sidebar.tsx
-│       └── MainLayout.tsx
+├── layouts/                 # 🪟 Application Shell
+│   ├── MainLayout.tsx       # Khung bố cục chính (Sidebar + Header + Content)
+│   ├── Sidebar.tsx          # Thanh điều hướng danh sách Collection & App Settings
+│   ├── Header.tsx           # Thanh tiêu đề, breadcrumb, gắn GlobalSearch & nút Add Item
+│   └── index.ts
 │
-├── modules/                 # 📦 Feature Modules
+├── features/                # 📦 Feature Slices (đóng gói theo domain)
 │   │
-│   ├── auth/                # 🔑 Module: Authentication
-│   │   ├── components/      # Auth-specific components
-│   │   │   ├── LoginForm.tsx
-│   │   │   ├── UnlockScreen.tsx
-│   │   │   └── MasterPasswordInput.tsx
-│   │   ├── hooks/           # Auth-specific hooks
-│   │   │   └── useAuth.ts
-│   │   ├── services/        # Auth API calls
-│   │   │   └── authService.ts
-│   │   ├── types/           # Auth types
-│   │   │   └── auth.types.ts
-│   │   ├── context/         # Auth context (if needed)
-│   │   │   └── AuthContext.tsx
-│   │   └── index.ts         # Public exports
+│   ├── collections/         # 📂 Feature: Collection, Settings & Attribute Schema
+│   │   ├── api/             # collectionService, collectionSettingsService, attributeService
+│   │   ├── components/      # Create/DeleteCollectionDialog, ViewOptionsDrawer, CollectionSettingsView
+│   │   │   └── attributes/  # Create/Edit/DeleteAttributeDialog, OptionsTagInput,
+│   │   │                    # ManageFieldsView, attributeFieldTypes.ts
+│   │   ├── hooks/           # useCollectionSettings, useCollectionViewPrefs
+│   │   ├── types.ts         # Collection, Attribute, FieldType, CollectionSettings, ViewMode...
+│   │   └── index.ts         # Public exports (@/features/collections)
 │   │
-│   ├── vault/               # 🗄️ Module: Vault Management
-│   │   ├── components/
-│   │   │   ├── VaultList.tsx
-│   │   │   ├── VaultCard.tsx
-│   │   │   ├── CreateVaultModal.tsx
-│   │   │   └── VaultSettings.tsx
-│   │   ├── hooks/
-│   │   │   └── useVault.ts
-│   │   ├── services/
-│   │   │   └── vaultService.ts
-│   │   ├── types/
-│   │   │   └── vault.types.ts
-│   │   ├── context/
-│   │   │   └── VaultContext.tsx
-│   │   └── index.ts
+│   ├── items/               # 📝 Feature: Item, Relations & Item Assets
+│   │   ├── api/             # itemService, relationService, assetService
+│   │   ├── components/      # ItemGrid, ItemTable, ItemCard, Create/DeleteItemDialog
+│   │   │   ├── detail/      # ItemDetailView, ItemDetailEdit, DynamicField, FieldViewer, CoverUpload
+│   │   │   └── relations/   # ReferenceField, ItemPickerModal, BackReferences
+│   │   ├── hooks/           # useInfiniteItems, useCoverImages
+│   │   ├── types.ts         # Item, Asset, AssetWithRole, ReferencedItem, BackReference...
+│   │   └── index.ts         # Public exports (@/features/items)
 │   │
-│   ├── entry/               # 📝 Module: Password Entries
-│   │   ├── components/
-│   │   │   ├── EntryList.tsx
-│   │   │   ├── EntryCard.tsx
-│   │   │   ├── EntryForm.tsx
-│   │   │   ├── EntryDetails.tsx
-│   │   │   └── CategoryFilter.tsx
-│   │   ├── hooks/
-│   │   │   ├── useEntries.ts
-│   │   │   └── useSearch.ts
-│   │   ├── services/
-│   │   │   └── entryService.ts
-│   │   ├── types/
-│   │   │   └── entry.types.ts
-│   │   └── index.ts
+│   ├── vault/               # 🗄️ Feature: Vault Directory & Global App Settings
+│   │   ├── api/             # appSettingsService
+│   │   ├── components/      # FirstRunVaultPicker, AppSettingsDialog
+│   │   ├── types.ts         # AppSettingsDto, RecentVaultDto, VaultDirectoryStatus
+│   │   └── index.ts         # Public exports (@/features/vault)
 │   │
-│   └── generator/           # 🎲 Module: Password Generator
-│       ├── components/
-│       │   ├── PasswordGenerator.tsx
-│       │   ├── StrengthMeter.tsx
-│       │   ├── GeneratorOptions.tsx
-│       │   └── PasswordDisplay.tsx
-│       ├── hooks/
-│       │   └── useGenerator.ts
-│       ├── services/
-│       │   └── generatorService.ts
-│       ├── types/
-│       │   └── generator.types.ts
-│       └── index.ts
+│   └── search/              # 🔍 Feature: Global Quick Search (Ctrl+K)
+│       ├── api/             # searchService
+│       ├── components/      # GlobalSearch
+│       ├── types.ts         # SearchParams, SearchResult, SearchResponse
+│       └── index.ts         # Public exports (@/features/search)
 │
-├── pages/                   # 📄 Page components (routes)
+├── pages/                   # 📄 Thin Page Containers
 │   ├── HomePage.tsx
-│   ├── VaultPage.tsx
-│   ├── SettingsPage.tsx
-│   └── NotFoundPage.tsx
+│   ├── CollectionPage.tsx
+│   ├── CollectionSettingsPage.tsx
+│   ├── ManageFieldsPage.tsx
+│   └── ItemDetailPage.tsx
 │
-├── router/                  # 🔀 Routing configuration
-│   ├── index.tsx
-│   └── routes.ts
+├── core/                    # 🔧 Hạ tầng nền & Global State
+│   ├── api/
+│   │   └── tauri.ts         # Generic IPC invoke wrapper
+│   ├── context/             # Global contexts (AppConfigContext, CollectionContext, ItemContext)
+│   ├── hooks/               # Generic hooks (useDebounce, useLocalStorage)
+│   ├── types/
+│   │   └── common.ts        # BaseEntity, PaginatedResponse, SortField, SortOrder, AssetRole
+│   └── utils/
+│       └── assetResolver.ts # Chuyển đổi đường dẫn tương đối trong Vault sang asset:// URL
 │
-├── store/                   # 🗃️ Global state (nếu cần)
-│   ├── index.ts
-│   └── slices/
-│       └── appSlice.ts
-│
-├── theme/                   # 🎨 Theme & styling
-│   ├── colors.ts
-│   ├── typography.ts
-│   └── ThemeContext.tsx
-│
-└── assets/                  # 🖼️ Static assets
-    ├── images/
-    ├── fonts/
-    └── icons/
+└── lib/
+    └── utils.ts             # Tailwind class merge helper (cn)
 ```
 
-### Module Structure Pattern (Frontend)
+### Feature Structure Pattern (Frontend)
 
-Mỗi module tuân theo cấu trúc chuẩn:
+Mỗi feature tuân theo cấu trúc chuẩn:
 
 ```
-module_name/
-├── components/          # UI components cho module
-│   ├── ComponentA.tsx
-│   └── ComponentB.tsx
-├── hooks/               # Custom hooks
-│   └── useModuleName.ts
-├── services/            # API calls & business logic
-│   └── moduleService.ts
-├── types/               # TypeScript types
-│   └── module.types.ts
-├── context/             # React context (optional)
-│   └── ModuleContext.tsx
-└── index.ts             # Public exports
+features/<feature_name>/
+├── api/                 # Tauri IPC wrappers của feature
+│   └── *Service.ts
+├── components/          # UI components thuộc domain của feature (có thể chia nhóm con)
+│   └── *.tsx
+├── hooks/               # Custom domain hooks (nếu có)
+│   └── use*.ts
+├── types.ts             # Domain types & DTOs của feature
+└── index.ts             # Public API duy nhất cho bên ngoài import
 ```
 
-### Ví dụ Module: `entry/`
+### Ví dụ Feature: `items/`
 
 ```typescript
-// desktop/src/modules/entry/index.ts
-// Public API của module
-export { EntryList } from "./components/EntryList";
-export { EntryCard } from "./components/EntryCard";
-export { EntryForm } from "./components/EntryForm";
-export { useEntries } from "./hooks/useEntries";
-export { entryService } from "./services/entryService";
-export type { Entry, EntryFormData } from "./types/entry.types";
+// desktop/src/features/items/index.ts
+export { ItemGrid } from "./components/ItemGrid";
+export { ItemTable } from "./components/ItemTable";
+export { CreateItemDialog } from "./components/CreateItemDialog";
+export { ItemDetailView } from "./components/detail/ItemDetailView";
+export { ItemDetailEdit } from "./components/detail/ItemDetailEdit";
+export { useInfiniteItems } from "./hooks/useInfiniteItems";
+export * as itemService from "./api/itemService";
+export type { Item, Asset, ReferencedItem } from "./types";
 ```
 
-```typescript
-// Sử dụng trong page
-import { EntryList, useEntries } from "@/modules/entry";
-import { VaultContext } from "@/modules/vault";
+```tsx
+// Sử dụng trong page thông qua Public API (@/features/*)
+import { useItem } from "@/core/context/ItemContext";
+import { ItemDetailEdit, ItemDetailView } from "@/features/items";
 
-function VaultPage() {
-    const vault = useContext(VaultContext);
-    const { entries, loading } = useEntries(vault.id);
-
-    return <EntryList entries={entries} loading={loading} />;
+export function ItemDetailPage() {
+    const { selectedItem, isEditing } = useItem();
+    if (!selectedItem) return null;
+    return isEditing ? <ItemDetailEdit /> : <ItemDetailView />;
 }
 ```
 
@@ -445,9 +388,8 @@ Static assets được serve trực tiếp.
 ```
 desktop/public/
 ├── favicon.ico              # Tab icon
-├── robots.txt               # SEO (nếu web)
-└── assets/                  # Public assets
-    └── logo.svg
+├── logo-1.png               # Full logo
+└── logo-2.png               # Compact icon logo
 ```
 
 ---
@@ -456,86 +398,77 @@ desktop/public/
 
 ### 6.1 Đặt tên File
 
-| Loại             | Convention               | Ví dụ                 |
-| ---------------- | ------------------------ | --------------------- |
-| Rust module      | `snake_case.rs`          | `vault_service.rs`    |
-| Rust module dir  | `snake_case/`            | `vault/`, `auth/`     |
-| React component  | `PascalCase.tsx`         | `EntryList.tsx`       |
-| React module dir | `camelCase/` or `kebab/` | `entry/`, `vault/`    |
-| Hook             | `useCamelCase.ts`        | `useEntries.ts`       |
-| Service          | `camelCaseService.ts`    | `entryService.ts`     |
-| Types            | `name.types.ts`          | `entry.types.ts`      |
-| Documentation    | `kebab-case.md`          | `folder-structure.md` |
+| Loại               | Convention               | Ví dụ                          |
+| ------------------ | ------------------------ | ------------------------------ |
+| Rust module        | `snake_case.rs`          | `collection_service.rs`        |
+| Rust module dir    | `snake_case/`            | `collections/`, `items/`       |
+| React component    | `PascalCase.tsx`         | `ItemGrid.tsx`                 |
+| React feature dir  | `kebab-case/` (số nhiều) | `collections/`, `items/`       |
+| Hook               | `useCamelCase.ts`        | `useInfiniteItems.ts`          |
+| Service            | `camelCaseService.ts`    | `itemService.ts`               |
+| Types              | `types.ts` / `common.ts` | `features/items/types.ts`      |
+| Documentation      | `kebab-case.md`          | `1-folder-structure.md`        |
 
-### 6.2 Module Export Pattern
+### 6.2 Feature Export Pattern
 
 ```typescript
-// module/index.ts - Clean public API
-// Components
+// features/<name>/index.ts - Clean public API
 export { ComponentA } from "./components/ComponentA";
-export { ComponentB } from "./components/ComponentB";
-
-// Hooks
-export { useModuleHook } from "./hooks/useModuleHook";
-
-// Services
-export { moduleService } from "./services/moduleService";
-
-// Types
-export type { TypeA, TypeB } from "./types/module.types";
+export { useFeatureHook } from "./hooks/useFeatureHook";
+export * as featureService from "./api/featureService";
+export type { TypeA, TypeB } from "./types";
 ```
 
 ### 6.3 Import Order
 
 ```tsx
 // 1. React & external imports
-import React, { useState, useEffect } from "react";
-import { invoke } from "@tauri-apps/api";
+import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 
-// 2. Core/shared imports
-import { Button, Modal } from "@/components";
-import { useDebounce } from "@/core/hooks";
+// 2. Core & generic UI imports
+import { useCollections } from "@/core/context/CollectionContext";
+import { useDebounce } from "@/core/hooks/useDebounce";
+import { Button } from "@/components/ui/button";
 
-// 3. Module imports
-import { useVault, VaultContext } from "@/modules/vault";
-import { EntryCard, entryService } from "@/modules/entry";
+// 3. Feature public API imports
+import { ViewOptionsDrawer, useCollectionViewPrefs } from "@/features/collections";
+import { ItemGrid, ItemTable } from "@/features/items";
 
-// 4. Local/relative imports
-import { LocalComponent } from "./LocalComponent";
+// 4. Local/relative imports (chỉ dùng bên trong cùng 1 feature/thư mục)
+import { LocalSubComponent } from "./LocalSubComponent";
 
 // 5. Types
-import type { Entry } from "@/modules/entry";
-
-// 6. Styles
-import "./ComponentName.css";
+import type { SortField, SortOrder } from "@/core/types/common";
 ```
 
-### 6.4 Module Communication
+### 6.4 Kiến trúc Phụ thuộc Frontend
 
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                     App.tsx                             │
-│                   (Root Component)                      │
-└─────────────────────────────────────────────────────────┘
-                          │
-                          ▼
+│            (Providers + App Shell Mounting)             │
+└────────────────────────────┬────────────────────────────┘
+                             ▼
 ┌─────────────────────────────────────────────────────────┐
-│                   Global Context                        │
-│          (Theme, App Settings, User Preferences)        │
+│              pages/  &  layouts/                        │
+│   (Màn hình mỏng & khung Sidebar / Header điều hướng)   │
+└────────────────────────────┬────────────────────────────┘
+                             ▼
+┌─────────────────────────────────────────────────────────┐
+│                    features/*                           │
+│     (collections │ items │ vault │ search)              │
+└────────────────────────────┬────────────────────────────┘
+                             ▼
+┌─────────────────────────────────────────────────────────┐
+│             components/  &  core/                       │
+│   (shadcn/ui, generic dialogs, IPC tauri, contexts)     │
 └─────────────────────────────────────────────────────────┘
-                          │
-         ┌────────────────┼────────────────┐
-         ▼                ▼                ▼
-    ┌─────────┐      ┌─────────┐      ┌─────────┐
-    │  Auth   │      │  Vault  │      │ Entry   │
-    │ Context │ ───► │ Context │ ───► │ (deps)  │
-    └─────────┘      └─────────┘      └─────────┘
 
 Quy tắc:
-• Module có thể import từ core/components (shared)
-• Module có thể import types từ module khác
-• Module KHÔNG import components từ module khác trực tiếp
-• Sử dụng Context hoặc Props để share state giữa modules
+• Bên ngoài feature CHỈ import qua `@/features/<name>` (barrel `index.ts`), không chọc sâu vào file nội bộ
+• `components/` hoàn toàn thuần generic UI, tuyệt đối không import ngược từ `features/`
+• Các màn hình trong `pages/` đóng vai trò vỏ điều hướng mỏng, uỷ quyền form/logic phức tạp vào `features/`
 ```
 
 ---
@@ -592,44 +525,40 @@ cargo fmt            # Format Rust code
 
 ---
 
-## 9. 🔄 Migration từ Layer-based sang Module-based
+## 9. 🔄 Migration từ Layer-based sang Feature-based
 
-Nếu bạn đang có codebase layer-based, đây là cách migrate:
+Nếu bạn đang có các component/hook/service gắn nghiệp vụ nằm lẫn trong `components/` hoặc `core/`, hãy gom về `features/`:
 
-### Before (Layer-based)
+### Before (Trộn lẫn domain trong `components/` & `core/`)
 
 ```
 desktop/src/
 ├── components/
-│   ├── VaultList.tsx
-│   ├── EntryCard.tsx
-│   └── LoginForm.tsx
-├── hooks/
-│   ├── useVault.ts
-│   └── useAuth.ts
-└── services/
-    ├── vaultService.ts
-    └── authService.ts
+│   ├── Collection/CreateCollectionDialog.tsx
+│   ├── Item/ItemGrid.tsx
+│   └── ui/button.tsx
+├── core/hooks/
+│   └── useInfiniteItems.ts
+└── core/api/
+    └── itemService.ts
 ```
 
-### After (Module-based)
+### After (Feature-based)
 
 ```
 desktop/src/
-├── modules/
-│   ├── vault/
-│   │   ├── components/VaultList.tsx
-│   │   ├── hooks/useVault.ts
-│   │   └── services/vaultService.ts
-│   ├── entry/
-│   │   └── components/EntryCard.tsx
-│   └── auth/
-│       ├── components/LoginForm.tsx
-│       ├── hooks/useAuth.ts
-│       └── services/authService.ts
-└── components/        # Chỉ giữ shared components
-    ├── Button.tsx
-    └── Modal.tsx
+├── features/
+│   ├── collections/
+│   │   ├── components/CreateCollectionDialog.tsx
+│   │   └── index.ts
+│   └── items/
+│       ├── api/itemService.ts
+│       ├── components/ItemGrid.tsx
+│       ├── hooks/useInfiniteItems.ts
+│       └── index.ts
+└── components/        # Chỉ giữ thuần generic UI
+    ├── ui/button.tsx
+    └── UnsavedChangesDialog.tsx
 ```
 
 ---
@@ -641,4 +570,4 @@ desktop/src/
 
 ---
 
-_Cập nhật: 2026-07-16_
+_Cập nhật: 2026-11-27_

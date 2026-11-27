@@ -1,0 +1,44 @@
+/**
+ * Relation API service — Tauri IPC wrappers for cross-collection linking commands.
+ */
+import { tauriInvoke } from "@/core/api/tauri";
+import type {
+    BackReference,
+    ReferencedItem,
+    ResolvedReferencesResponse,
+} from "../types";
+
+/** Resolve reference IDs stored in an item's properties into enriched item data. */
+export async function resolveReferences(
+    itemId: number,
+    attributeKeys: string[],
+): Promise<ResolvedReferencesResponse> {
+    return tauriInvoke<ResolvedReferencesResponse>("resolve_references", {
+        itemId,
+        attributeKeys,
+    });
+}
+
+/** Search for items in a target collection for the reference picker / modal. */
+export async function searchReferenceTargets(
+    collectionId: number,
+    query?: string,
+    excludeIds?: number[],
+    limit = 50,
+): Promise<ReferencedItem[]> {
+    return tauriInvoke<ReferencedItem[]>("search_reference_targets", {
+        dto: {
+            collection_id: collectionId,
+            query: query || null,
+            exclude_ids: excludeIds && excludeIds.length > 0 ? excludeIds : null,
+            limit,
+        },
+    });
+}
+
+/** Find all items from other collections that reference a given item. */
+export async function getBackReferences(
+    itemId: number,
+): Promise<BackReference[]> {
+    return tauriInvoke<BackReference[]>("get_back_references", { itemId });
+}
