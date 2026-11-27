@@ -46,7 +46,8 @@ type ItemContextValue = ItemState & ItemActions;
 const ItemContext = createContext<ItemContextValue | null>(null);
 
 export function ItemProvider({ children }: { children: React.ReactNode }) {
-    const { selectedCollection, selectCollection } = useCollections();
+    const { selectedCollection, selectCollection, closeCreateCollection } =
+        useCollections();
 
     const [selectedItem, setSelectedItem] = useState<Item | null>(null);
     const [itemLoading, setItemLoading] = useState(false);
@@ -95,6 +96,7 @@ export function ItemProvider({ children }: { children: React.ReactNode }) {
                     selectCollection(item.collection_id);
                 }
 
+                closeCreateCollection();
                 setSelectedItem(item);
                 setIsEditing(startInEditMode);
             } catch (err) {
@@ -106,7 +108,12 @@ export function ItemProvider({ children }: { children: React.ReactNode }) {
                 setItemLoading(false);
             }
         },
-        [selectedItem, selectedCollection?.id, selectCollection],
+        [
+            selectedItem,
+            selectedCollection?.id,
+            selectCollection,
+            closeCreateCollection,
+        ],
     );
 
     const clearItem = useCallback(() => {

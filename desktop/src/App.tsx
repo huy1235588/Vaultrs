@@ -13,12 +13,20 @@ import { MainLayout } from "@/layouts";
 import { AppSettingsDialog, FirstRunVaultPicker } from "@/features/vault";
 import HomePage from "@/pages/HomePage";
 import CollectionPage from "@/pages/CollectionPage";
+import CreateCollectionPage from "@/pages/CreateCollectionPage";
 import ItemDetailPage from "@/pages/ItemDetailPage";
 import ManageFieldsPage from "@/pages/ManageFieldsPage";
 import CollectionSettingsPage from "@/pages/CollectionSettingsPage";
 
 function AppContent() {
-    const { selectedCollection, activeSubView, setActiveSubView } = useCollections();
+    const {
+        collections,
+        selectedCollection,
+        activeSubView,
+        setActiveSubView,
+        isCreatingCollection,
+        openCreateCollection,
+    } = useCollections();
     const { selectedItem } = useItem();
     const addItemRef = useRef<(() => void) | null>(null);
 
@@ -30,18 +38,41 @@ function AppContent() {
         addItemRef.current?.();
     }, []);
 
+    const handleAddCollection = useCallback(() => {
+        openCreateCollection();
+    }, [openCreateCollection]);
+
     const handleOpenSettings = useCallback(() => {
         setActiveSubView("settings");
     }, [setActiveSubView]);
 
-    const showAddAction = selectedCollection && !selectedItem && activeSubView === "items";
+    const showAddAction =
+        !isCreatingCollection &&
+        selectedCollection &&
+        !selectedItem &&
+        activeSubView === "items";
+
+    const showAddCollectionAction =
+        !isCreatingCollection &&
+        !selectedCollection &&
+        !selectedItem &&
+        collections.length > 0;
 
     return (
         <MainLayout
             onAddItem={showAddAction ? handleAddItem : undefined}
-            onOpenSettings={selectedCollection && !selectedItem ? handleOpenSettings : undefined}
+            onAddCollection={
+                showAddCollectionAction ? handleAddCollection : undefined
+            }
+            onOpenSettings={
+                !isCreatingCollection && selectedCollection && !selectedItem
+                    ? handleOpenSettings
+                    : undefined
+            }
         >
-            {selectedItem ? (
+            {isCreatingCollection ? (
+                <CreateCollectionPage />
+            ) : selectedItem ? (
                 <ItemDetailPage />
             ) : selectedCollection ? (
                 activeSubView === "fields" ? (

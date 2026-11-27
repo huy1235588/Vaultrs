@@ -14,6 +14,13 @@ pub struct Model {
     pub slug: String,
     pub icon: Option<String>,
     pub description: Option<String>,
+    pub cover_path: Option<String>,
+    pub cover_gradient: Option<String>,
+    pub cover_position_x: Option<i32>,
+    pub cover_position_y: Option<i32>,
+    pub cover_zoom: Option<i32>,
+    pub icon_position_x: Option<i32>,
+    pub icon_position_y: Option<i32>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -65,6 +72,13 @@ pub struct CreateCollectionDto {
     pub slug: Option<String>,
     pub icon: Option<String>,
     pub description: Option<String>,
+    pub cover_path: Option<String>,
+    pub cover_gradient: Option<String>,
+    pub cover_position_x: Option<i32>,
+    pub cover_position_y: Option<i32>,
+    pub cover_zoom: Option<i32>,
+    pub icon_position_x: Option<i32>,
+    pub icon_position_y: Option<i32>,
 }
 
 /// DTO for updating an existing collection.
@@ -73,4 +87,11 @@ pub struct UpdateCollectionDto {
     pub name: Option<String>,
     pub icon: Option<String>,
     pub description: Option<String>,
+    pub cover_path: Option<String>,
+    pub cover_gradient: Option<String>,
+    pub cover_position_x: Option<i32>,
+    pub cover_position_y: Option<i32>,
+    pub cover_zoom: Option<i32>,
+    pub icon_position_x: Option<i32>,
+    pub icon_position_y: Option<i32>,
 }

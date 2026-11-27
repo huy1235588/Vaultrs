@@ -6,6 +6,7 @@ import { FileText, Loader2, Search, X } from "lucide-react";
 import { useCollections } from "@/core/context/CollectionContext";
 import { useItem } from "@/core/context/ItemContext";
 import { useDebounce } from "@/core/hooks/useDebounce";
+import { CollectionIcon } from "@/features/collections";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import * as searchService from "../api/searchService";
@@ -165,20 +166,18 @@ export function GlobalSearch() {
         [searchQuery],
     );
 
-    const getCollectionName = useCallback(
-        (collectionId: number): string => {
-            const col = collections.find((c) => c.id === collectionId);
-            return col ? col.name : "Unknown";
-        },
+    const getCollection = useCallback(
+        (collectionId: number) =>
+            collections.find((c) => c.id === collectionId),
         [collections],
     );
 
-    const getCollectionIcon = useCallback(
+    const getCollectionName = useCallback(
         (collectionId: number): string => {
-            const col = collections.find((c) => c.id === collectionId);
-            return col?.icon || "📁";
+            const col = getCollection(collectionId);
+            return col ? col.name : "Unknown";
         },
-        [collections],
+        [getCollection],
     );
 
     return (
@@ -192,7 +191,11 @@ export function GlobalSearch() {
             <Input
                 ref={searchRef}
                 type="text"
-                placeholder="Search..."
+                placeholder={
+                    selectedCollection
+                        ? `Search in ${selectedCollection.name}...`
+                        : "Search all items..."
+                }
                 value={searchQuery}
                 onFocus={() => {
                     setSearchFocused(true);
@@ -206,7 +209,7 @@ export function GlobalSearch() {
                 }}
                 onKeyDown={handleSearchKeyDown}
                 className={cn(
-                    "h-8 w-48 bg-background/60 pl-8 pr-12 text-sm transition-all duration-300",
+                    "h-8 w-56 bg-background/60 pr-14 pl-8 text-xs transition-all duration-300",
                     searchFocused && "w-72 bg-background shadow-sm ring-1 ring-primary/20",
                 )}
             />
@@ -256,7 +259,11 @@ export function GlobalSearch() {
                                 )}
                             </div>
                             <div className="py-1">
-                                {searchResults.map((result, index) => (
+                                {searchResults.map((result, index) => {
+                                    const col = getCollection(
+                                        result.collection_id,
+                                    );
+                                    return (
                                     <button
                                         key={result.id}
                                         type="button"
@@ -274,13 +281,35 @@ export function GlobalSearch() {
                                     >
                                         <span
                                             className={cn(
-                                                "flex size-8 shrink-0 items-center justify-center rounded-lg text-sm transition-colors",
+                                                "flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg text-sm transition-colors",
                                                 index === activeResultIndex
                                                     ? "bg-primary/15"
                                                     : "bg-muted/50",
                                             )}
                                         >
-                                            {getCollectionIcon(result.collection_id)}
+                                            <CollectionIcon
+                                                icon={col?.icon}
+                                                coverPath={col?.cover_path}
+                                                coverPositionX={
+                                                    col?.cover_position_x
+                                                }
+                                                coverPositionY={
+                                                    col?.cover_position_y
+                                                }
+                                                coverZoom={col?.cover_zoom}
+                                                iconPositionX={
+                                                    col?.icon_position_x
+                                                }
+                                                iconPositionY={
+                                                    col?.icon_position_y
+                                                }
+                                                coverGradient={
+                                                    col?.cover_gradient
+                                                }
+                                                fallbackSeed={col?.name}
+                                                size="md"
+                                                className="size-full rounded-lg"
+                                            />
                                         </span>
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate text-sm font-medium text-foreground">
@@ -297,7 +326,8 @@ export function GlobalSearch() {
                                         </div>
                                         <FileText className="size-3.5 shrink-0 text-muted-foreground/30" />
                                     </button>
-                                ))}
+                                    );
+                                })}
                             </div>
                         </div>
                     )}

@@ -11,6 +11,7 @@ import {
     Folder,
     FolderOpen,
     HardDrive,
+    Layers,
     MoreHorizontal,
     PanelLeftClose,
     PanelLeftOpen,
@@ -27,13 +28,12 @@ import { useItem } from "@/core/context/ItemContext";
 import { useAppConfig } from "@/core/context/AppConfigContext";
 import { useLocalStorage } from "@/core/hooks/useLocalStorage";
 import {
-    CreateCollectionDialog,
+    CollectionIcon,
     DeleteCollectionDialog,
     type Collection,
 } from "@/features/collections";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import {
     Tooltip,
     TooltipContent,
@@ -66,8 +66,10 @@ export function Sidebar(_props: SidebarProps) {
         collections,
         selectedCollection,
         activeSubView,
+        isCreatingCollection,
         selectCollection,
         setActiveSubView,
+        openCreateCollection,
         loading,
     } = useCollections();
     const { selectedItem, clearItem } = useItem();
@@ -84,7 +86,6 @@ export function Sidebar(_props: SidebarProps) {
         "vaultrs:sidebar-collapsed",
         false,
     );
-    const [createOpen, setCreateOpen] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Collection | null>(null);
     const [openMenuId, setOpenMenuId] = useState<number | null>(null);
 
@@ -137,10 +138,18 @@ export function Sidebar(_props: SidebarProps) {
         );
     }, [collections, filterQuery]);
 
+    const isOverviewActive =
+        !selectedCollection && !isCreatingCollection && !selectedItem;
+
     const handleGoHome = useCallback(() => {
         if (selectedItem) clearItem();
         selectCollection(null);
     }, [selectedItem, clearItem, selectCollection]);
+
+    const handleOpenCreate = useCallback(() => {
+        if (selectedItem) clearItem();
+        openCreateCollection();
+    }, [selectedItem, clearItem, openCreateCollection]);
 
     const handleSelectCollection = useCallback(
         (id: number, subView: "items" | "fields" | "settings" = "items") => {
@@ -172,9 +181,19 @@ export function Sidebar(_props: SidebarProps) {
     ) => (
         <>
             <DropdownMenuLabel className="flex items-center gap-2 px-2 py-1.5 text-xs font-normal text-muted-foreground">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded bg-muted/60 text-xs leading-none">
-                    {collection.icon || "📁"}
-                </span>
+                <CollectionIcon
+                    icon={collection.icon}
+                    coverPath={collection.cover_path}
+                    coverPositionX={collection.cover_position_x}
+                    coverPositionY={collection.cover_position_y}
+                    coverZoom={collection.cover_zoom}
+                    iconPositionX={collection.icon_position_x}
+                    iconPositionY={collection.icon_position_y}
+                    coverGradient={collection.cover_gradient}
+                    fallbackSeed={collection.name}
+                    size="xs"
+                    className="bg-muted/60"
+                />
                 <span className="truncate font-semibold text-foreground">
                     {collection.name}
                 </span>
@@ -297,8 +316,10 @@ export function Sidebar(_props: SidebarProps) {
             <div
                 data-tauri-drag-region
                 className={cn(
-                    "relative z-10 flex h-14 shrink-0 items-center border-b border-border/60",
-                    collapsed ? "justify-center px-2" : "justify-between pl-4 pr-2.5",
+                    "relative z-10 flex h-14 shrink-0 items-center border-b border-border/50",
+                    collapsed
+                        ? "justify-center px-2"
+                        : "justify-between pr-2.5 pl-4",
                 )}
             >
                 {collapsed ? (
@@ -331,7 +352,7 @@ export function Sidebar(_props: SidebarProps) {
                         <button
                             type="button"
                             onClick={handleGoHome}
-                            aria-label="Go to Vaultrs Home"
+                            aria-label="Go to All Collections"
                             className="group/brand flex cursor-pointer items-center rounded-md py-1 pr-2 transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                         >
                             <img
@@ -371,48 +392,116 @@ export function Sidebar(_props: SidebarProps) {
                     aria-label="Collections"
                     className={cn(
                         "flex flex-col gap-1.5",
-                        collapsed ? "px-2 py-3" : "px-3 py-3",
+                        collapsed ? "px-2 py-2.5" : "px-3 py-3",
                     )}
                 >
-                    {/* Section Header & Actions */}
+                    {/* Collapsed: Top-pinned "All Collections" & "New Collection" (consistent with expanded top header) */}
                     {collapsed ? (
-                        <div className="flex flex-col items-center gap-2 pb-1">
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        aria-label="New collection"
-                                        onClick={() => setCreateOpen(true)}
-                                        className="size-9 rounded-lg border border-dashed border-border/70 text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
-                                    >
-                                        <Plus className="size-4" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent side="right" sideOffset={8}>
-                                    New collection
-                                </TooltipContent>
-                            </Tooltip>
-                            {collections.length > 0 && (
-                                <Separator className="w-6 bg-border/50" />
-                            )}
+                        <div className="flex flex-col items-center gap-1 pb-1">
+                            <div className="relative flex w-full justify-center">
+                                <span
+                                    aria-hidden
+                                    className={cn(
+                                        "pointer-events-none absolute top-1/2 -left-1 h-4 w-[3px] -translate-y-1/2 rounded-full bg-primary transition-all duration-200",
+                                        isOverviewActive
+                                            ? "scale-y-100 opacity-100"
+                                            : "scale-y-0 opacity-0",
+                                    )}
+                                />
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            onClick={handleGoHome}
+                                            aria-label="All collections"
+                                            aria-current={
+                                                isOverviewActive
+                                                    ? "page"
+                                                    : undefined
+                                            }
+                                            className={cn(
+                                                "flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                                                isOverviewActive
+                                                    ? "bg-primary/15 text-primary ring-1 ring-primary/30 ring-inset"
+                                                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                                            )}
+                                        >
+                                            <Layers className="size-4" />
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="right" sideOffset={8}>
+                                        All collections
+                                    </TooltipContent>
+                                </Tooltip>
+                            </div>
+
+                            <div className="relative flex w-full justify-center">
+                                <span
+                                    aria-hidden
+                                    className={cn(
+                                        "pointer-events-none absolute top-1/2 -left-1 h-4 w-[3px] -translate-y-1/2 rounded-full bg-primary transition-all duration-200",
+                                        isCreatingCollection
+                                            ? "scale-y-100 opacity-100"
+                                            : "scale-y-0 opacity-0",
+                                    )}
+                                />
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            aria-label="New collection"
+                                            onClick={handleOpenCreate}
+                                            className={cn(
+                                                "size-9 rounded-lg transition-colors",
+                                                isCreatingCollection
+                                                    ? "bg-primary/15 text-primary ring-1 ring-primary/30 ring-inset"
+                                                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                                            )}
+                                        >
+                                            <Plus className="size-4" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="right" sideOffset={8}>
+                                        New collection
+                                    </TooltipContent>
+                                </Tooltip>
+                            </div>
                         </div>
                     ) : (
                         <div className="space-y-1.5">
-                            <div className="flex items-center justify-between pl-1.5 pr-0.5">
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/75">
-                                        Collections
-                                    </span>
-                                    {!loading && collections.length > 0 && (
-                                        <span className="rounded-full bg-muted/60 px-1.5 py-0.2 text-[10px] font-medium tabular-nums text-muted-foreground">
-                                            {collections.length}
-                                        </span>
-                                    )}
-                                </div>
+                            <div className="flex items-center justify-between pr-0.5 pl-1">
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            onClick={handleGoHome}
+                                            className={cn(
+                                                "flex cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 transition-colors hover:bg-accent/50 hover:text-foreground",
+                                                isOverviewActive &&
+                                                    collections.length > 0
+                                                    ? "text-foreground"
+                                                    : "text-muted-foreground/75",
+                                            )}
+                                        >
+                                            <span className="text-[11px] font-semibold uppercase tracking-[0.08em]">
+                                                Collections
+                                            </span>
+                                            {!loading &&
+                                                collections.length > 0 && (
+                                                    <span className="rounded-full bg-muted/60 px-1.5 py-0.2 text-[10px] font-medium tabular-nums text-muted-foreground">
+                                                        {collections.length}
+                                                    </span>
+                                                )}
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top" sideOffset={6}>
+                                        View all collections
+                                    </TooltipContent>
+                                </Tooltip>
 
                                 <div className="flex items-center gap-0.5">
-                                    {collections.length >= 2 && (
+                                    {collections.length >= 5 && (
                                         <Tooltip>
                                             <TooltipTrigger asChild>
                                                 <Button
@@ -423,14 +512,18 @@ export function Sidebar(_props: SidebarProps) {
                                                     onClick={handleToggleFilter}
                                                     className={cn(
                                                         "size-6 rounded-md text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground",
-                                                        (filterOpen || filterQuery) &&
+                                                        (filterOpen ||
+                                                            filterQuery) &&
                                                             "bg-accent/80 text-foreground",
                                                     )}
                                                 >
                                                     <Search className="size-3.5" />
                                                 </Button>
                                             </TooltipTrigger>
-                                            <TooltipContent side="top" sideOffset={6}>
+                                            <TooltipContent
+                                                side="top"
+                                                sideOffset={6}
+                                            >
                                                 Filter collections
                                             </TooltipContent>
                                         </Tooltip>
@@ -442,13 +535,21 @@ export function Sidebar(_props: SidebarProps) {
                                                 variant="ghost"
                                                 size="icon-xs"
                                                 aria-label="New collection"
-                                                onClick={() => setCreateOpen(true)}
-                                                className="size-6 rounded-md text-muted-foreground transition-colors hover:bg-primary/15 hover:text-primary"
+                                                onClick={handleOpenCreate}
+                                                className={cn(
+                                                    "size-6 rounded-md transition-colors hover:bg-primary/15 hover:text-primary",
+                                                    isCreatingCollection
+                                                        ? "bg-primary/15 text-primary"
+                                                        : "text-muted-foreground",
+                                                )}
                                             >
                                                 <Plus className="size-3.5" />
                                             </Button>
                                         </TooltipTrigger>
-                                        <TooltipContent side="right" sideOffset={8}>
+                                        <TooltipContent
+                                            side="right"
+                                            sideOffset={8}
+                                        >
                                             New collection
                                         </TooltipContent>
                                     </Tooltip>
@@ -463,7 +564,9 @@ export function Sidebar(_props: SidebarProps) {
                                         ref={filterInputRef}
                                         type="text"
                                         value={filterQuery}
-                                        onChange={(e) => setFilterQuery(e.target.value)}
+                                        onChange={(e) =>
+                                            setFilterQuery(e.target.value)
+                                        }
                                         onKeyDown={(e) => {
                                             if (e.key === "Escape") {
                                                 setFilterQuery("");
@@ -508,26 +611,10 @@ export function Sidebar(_props: SidebarProps) {
                                 ))}
                             </div>
                         ) : collections.length === 0 ? (
-                            collapsed ? (
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <button
-                                            type="button"
-                                            onClick={() => setCreateOpen(true)}
-                                            aria-label="Create your first collection"
-                                            className="mx-auto flex size-9 cursor-pointer items-center justify-center rounded-lg bg-muted/30 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                                        >
-                                            <Database className="size-4 opacity-60" />
-                                        </button>
-                                    </TooltipTrigger>
-                                    <TooltipContent side="right" sideOffset={8}>
-                                        Create your first collection
-                                    </TooltipContent>
-                                </Tooltip>
-                            ) : (
+                            !collapsed && (
                                 <button
                                     type="button"
-                                    onClick={() => setCreateOpen(true)}
+                                    onClick={handleOpenCreate}
                                     className="group mt-1 flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-dashed border-border/60 bg-muted/15 px-3 py-5 text-center transition-all duration-200 hover:border-primary/40 hover:bg-primary/5"
                                 >
                                     <span className="flex size-8 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground transition-colors group-hover:bg-primary/15 group-hover:text-primary">
@@ -545,7 +632,8 @@ export function Sidebar(_props: SidebarProps) {
                             !collapsed && (
                                 <div className="px-2 py-6 text-center">
                                     <p className="text-xs text-muted-foreground">
-                                        No collections match &ldquo;{filterQuery}&rdquo;
+                                        No collections match &ldquo;
+                                        {filterQuery}&rdquo;
                                     </p>
                                     <button
                                         type="button"
@@ -559,6 +647,7 @@ export function Sidebar(_props: SidebarProps) {
                         ) : (
                             filteredCollections.map((collection) => {
                                 const isActive =
+                                    !isCreatingCollection &&
                                     selectedCollection?.id === collection.id;
                                 const isMenuOpen = openMenuId === collection.id;
                                 const itemCount = collection.item_count ?? 0;
@@ -609,7 +698,35 @@ export function Sidebar(_props: SidebarProps) {
                                                                 : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
                                                         )}
                                                     >
-                                                        {collection.icon || "📁"}
+                                                        <CollectionIcon
+                                                            icon={collection.icon}
+                                                            coverPath={
+                                                                collection.cover_path
+                                                            }
+                                                            coverPositionX={
+                                                                collection.cover_position_x
+                                                            }
+                                                            coverPositionY={
+                                                                collection.cover_position_y
+                                                            }
+                                                            coverZoom={
+                                                                collection.cover_zoom
+                                                            }
+                                                            iconPositionX={
+                                                                collection.icon_position_x
+                                                            }
+                                                            iconPositionY={
+                                                                collection.icon_position_y
+                                                            }
+                                                            coverGradient={
+                                                                collection.cover_gradient
+                                                            }
+                                                            fallbackSeed={
+                                                                collection.name
+                                                            }
+                                                            size="md"
+                                                            className="size-7 rounded-md"
+                                                        />
                                                     </button>
                                                 </TooltipTrigger>
                                                 <TooltipContent
@@ -698,13 +815,41 @@ export function Sidebar(_props: SidebarProps) {
                                             >
                                                 <span
                                                     className={cn(
-                                                        "flex size-6 shrink-0 items-center justify-center rounded-md text-sm leading-none transition-colors duration-150",
+                                                        "flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md text-sm leading-none transition-colors duration-150",
                                                         isActive
                                                             ? "bg-background/80 ring-1 ring-primary/25 shadow-2xs"
                                                             : "bg-muted/45 group-hover/row:bg-muted/80",
                                                     )}
                                                 >
-                                                    {collection.icon || "📁"}
+                                                    <CollectionIcon
+                                                        icon={collection.icon}
+                                                        coverPath={
+                                                            collection.cover_path
+                                                        }
+                                                        coverPositionX={
+                                                            collection.cover_position_x
+                                                        }
+                                                        coverPositionY={
+                                                            collection.cover_position_y
+                                                        }
+                                                        coverZoom={
+                                                            collection.cover_zoom
+                                                        }
+                                                        iconPositionX={
+                                                            collection.icon_position_x
+                                                        }
+                                                        iconPositionY={
+                                                            collection.icon_position_y
+                                                        }
+                                                        coverGradient={
+                                                            collection.cover_gradient
+                                                        }
+                                                        fallbackSeed={
+                                                            collection.name
+                                                        }
+                                                        size="sm"
+                                                        className="size-full rounded-md"
+                                                    />
                                                 </span>
                                                 <span className="min-w-0 flex-1 truncate">
                                                     {collection.name}
@@ -824,7 +969,7 @@ export function Sidebar(_props: SidebarProps) {
             {/* ═══ Footer: Active Vault Switcher + App Settings ═══ */}
             <div
                 className={cn(
-                    "relative z-10 shrink-0 border-t border-border/60",
+                    "relative z-10 shrink-0 border-t border-border/35",
                     collapsed
                         ? "flex flex-col items-center gap-1 p-2"
                         : "flex items-center gap-1.5 p-2.5",
@@ -921,11 +1066,6 @@ export function Sidebar(_props: SidebarProps) {
                     </>
                 )}
             </div>
-
-            <CreateCollectionDialog
-                open={createOpen}
-                onOpenChange={setCreateOpen}
-            />
 
             {deleteTarget && (
                 <DeleteCollectionDialog

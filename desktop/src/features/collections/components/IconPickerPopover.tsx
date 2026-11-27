@@ -1,0 +1,679 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+    AlertCircle,
+    Image as ImageIcon,
+    Link2,
+    Move,
+    RotateCcw,
+    Search,
+    Smile,
+    Upload,
+} from "lucide-react";
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import {
+    EMOJI_CATEGORIES,
+    EMOJI_ITEMS,
+    type EmojiCategoryId,
+} from "../constants/collectionThemes";
+import {
+    encodeImageFileToDataUrl,
+    extractImageFromDataTransfer,
+    hasImageDragPayload,
+    isImageUrlValue,
+    normalizeImageUrl,
+    resolveMediaInputToSrc,
+} from "../utils/mediaDrop";
+import { CollectionIcon } from "./CollectionIcon";
+
+const isMac =
+    typeof navigator !== "undefined" &&
+    /Mac|iPod|iPhone|iPad/.test(navigator.platform);
+const emojiShortcutHint = isMac ? "⌃⌘Space" : "Win + .";
+
+export interface IconPickerPopoverProps {
+    icon: string;
+    onIconChange: (icon: string) => void;
+    coverPath?: string | null;
+    coverUrlOverride?: string | null;
+    coverPositionX?: number | null;
+    coverPositionY?: number | null;
+    coverZoom?: number | null;
+    coverGradient?: string | null;
+    iconPositionX?: number;
+    iconPositionY?: number;
+    onIconPositionChange?: (x: number, y: number) => void;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    triggerClassName?: string;
+    align?: "start" | "center" | "end";
+    side?: "top" | "right" | "bottom" | "left";
+}
+
+type IconTab = "emoji" | "image";
+
+export function IconPickerPopover({
+    icon,
+    onIconChange,
+    coverPath,
+    coverUrlOverride,
+    coverPositionX = 50,
+    coverPositionY = 50,
+    coverZoom = 100,
+    coverGradient,
+    iconPositionX = 50,
+    iconPositionY = 50,
+    onIconPositionChange,
+    open: controlledOpen,
+    onOpenChange: controlledOnOpenChange,
+    triggerClassName,
+    align = "start",
+    side = "bottom",
+}: IconPickerPopoverProps) {
+    const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+    const isControlled = controlledOpen !== undefined;
+    const open = isControlled ? controlledOpen : uncontrolledOpen;
+    const setOpen = (next: boolean) => {
+        if (!isControlled) setUncontrolledOpen(next);
+        controlledOnOpenChange?.(next);
+    };
+
+    const [activeTab, setActiveTab] = useState<IconTab>(() =>
+        isImageUrlValue(icon) ? "image" : "emoji",
+    );
+    const [searchQuery, setSearchQuery] = useState("");
+    const [activeCategory, setActiveCategory] =
+        useState<EmojiCategoryId>("popular");
+
+    const [imageUrlInput, setImageUrlInput] = useState(() =>
+        isImageUrlValue(icon) && !icon.startsWith("data:") ? icon : "",
+    );
+    const [imageError, setImageError] = useState<string | null>(null);
+    const [isDragOver, setIsDragOver] = useState(false);
+    const dragDepthRef = useRef(0);
+    const [isAdjustingCenter, setIsAdjustingCenter] = useState(false);
+    const dragStartRef = useRef<{
+        startX: number;
+        startY: number;
+        startPosX: number;
+        startPosY: number;
+        size: number;
+    } | null>(null);
+
+    const searchInputRef = useRef<HTMLInputElement>(null);
+    const imageUrlInputRef = useRef<HTMLInputElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const previewBoxRef = useRef<HTMLDivElement>(null);
+
+    const hasCustomIcon = icon.trim().length > 0;
+    const hasImageIcon = isImageUrlValue(icon);
+    const hasCoverFallback = Boolean(coverPath || coverUrlOverride);
+
+    useEffect(() => {
+        if (open) {
+            setSearchQuery("");
+            setImageError(null);
+            if (isImageUrlValue(icon)) {
+                setActiveTab("image");
+                setImageUrlInput(icon.startsWith("data:") ? "" : icon);
+            } else {
+                setImageUrlInput("");
+            }
+            requestAnimationFrame(() => {
+                if (activeTab === "image" || isImageUrlValue(icon)) {
+                    imageUrlInputRef.current?.focus();
+                } else {
+                    searchInputRef.current?.focus();
+                }
+            });
+        }
+    }, [open, icon, activeTab]);
+
+    const filteredEmojis = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) {
+            return EMOJI_ITEMS.filter(
+                (item) => item.category === activeCategory,
+            );
+        }
+        return EMOJI_ITEMS.filter(
+            (item) =>
+                item.name.toLowerCase().includes(q) ||
+                item.keywords.some((kw) => kw.toLowerCase().includes(q)) ||
+                item.emoji.includes(q),
+        );
+    }, [searchQuery, activeCategory]);
+
+    const applyCustomImageIcon = useCallback(
+        (src: string) => {
+            setImageError(null);
+            onIconChange(src);
+            onIconPositionChange?.(50, 50);
+            setImageUrlInput(src.startsWith("data:") ? "" : src);
+        },
+        [onIconChange, onIconPositionChange],
+    );
+
+    const handleApplyImageUrl = useCallback(() => {
+        const normalized = normalizeImageUrl(imageUrlInput);
+        if (!normalized) {
+            setImageError("Please enter a valid http:// or https:// image URL");
+            return;
+        }
+        applyCustomImageIcon(normalized);
+    }, [applyCustomImageIcon, imageUrlInput]);
+
+    const handleFileSelected = useCallback(
+        async (e: React.ChangeEvent<HTMLInputElement>) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!file) return;
+            try {
+                const dataUrl = await encodeImageFileToDataUrl(file, 256, 0.85);
+                applyCustomImageIcon(dataUrl);
+            } catch (err) {
+                setImageError(
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to read image file",
+                );
+            }
+        },
+        [applyCustomImageIcon],
+    );
+
+    const handleSyncWithCover = useCallback(() => {
+        setImageError(null);
+        setImageUrlInput("");
+        onIconChange("");
+        onIconPositionChange?.(50, 50);
+        setOpen(false);
+    }, [onIconChange, onIconPositionChange]);
+
+    // Drag & Drop inside Image tab
+    const handleDragEnter = (e: React.DragEvent) => {
+        if (!hasImageDragPayload(e.dataTransfer)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dragDepthRef.current += 1;
+        setIsDragOver(true);
+    };
+
+    const handleDragOver = (e: React.DragEvent) => {
+        if (!hasImageDragPayload(e.dataTransfer)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = "copy";
+    };
+
+    const handleDragLeave = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) {
+            setIsDragOver(false);
+        }
+    };
+
+    const handleDrop = async (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragDepthRef.current = 0;
+        setIsDragOver(false);
+
+        const extracted = extractImageFromDataTransfer(e.dataTransfer);
+        if (!extracted) {
+            setImageError("Couldn't detect an image URL or file in that drop.");
+            return;
+        }
+        try {
+            const src = await resolveMediaInputToSrc(extracted, {
+                maxDimension: 256,
+                quality: 0.85,
+            });
+            applyCustomImageIcon(src);
+        } catch (err) {
+            setImageError(
+                err instanceof Error ? err.message : "Failed to load icon image",
+            );
+        }
+    };
+
+    // Gentle 2D center adjust inside the square icon preview
+    const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!hasImageIcon || e.button !== 0) return;
+        const rect = previewBoxRef.current?.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragStartRef.current = {
+            startX: e.clientX,
+            startY: e.clientY,
+            startPosX: iconPositionX,
+            startPosY: iconPositionY,
+            size: rect.width,
+        };
+        setIsAdjustingCenter(true);
+    };
+
+    const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!dragStartRef.current) return;
+        const { startX, startY, startPosX, startPosY, size } =
+            dragStartRef.current;
+        const nextX = Math.round(
+            Math.max(
+                0,
+                Math.min(100, startPosX - ((e.clientX - startX) / size) * 100),
+            ),
+        );
+        const nextY = Math.round(
+            Math.max(
+                0,
+                Math.min(100, startPosY - ((e.clientY - startY) / size) * 100),
+            ),
+        );
+        onIconPositionChange?.(nextX, nextY);
+    };
+
+    const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!dragStartRef.current) return;
+        dragStartRef.current = null;
+        setIsAdjustingCenter(false);
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+    };
+
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <PopoverTrigger asChild>
+                        <button
+                            type="button"
+                            aria-label="Choose collection icon"
+                            aria-expanded={open}
+                            className={cn(
+                                "group relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/90 bg-background text-lg shadow-inner transition-all duration-150 hover:border-primary/60 hover:bg-accent/40 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none",
+                                open && "border-primary ring-2 ring-primary/25",
+                                triggerClassName,
+                            )}
+                        >
+                            {hasCustomIcon || hasCoverFallback ? (
+                                <CollectionIcon
+                                    icon={icon}
+                                    coverPath={coverPath}
+                                    coverUrlOverride={coverUrlOverride}
+                                    coverPositionX={coverPositionX}
+                                    coverPositionY={coverPositionY}
+                                    coverZoom={coverZoom}
+                                    iconPositionX={iconPositionX}
+                                    iconPositionY={iconPositionY}
+                                    coverGradient={coverGradient}
+                                    size="lg"
+                                    className="size-full rounded-[10px]"
+                                />
+                            ) : (
+                                <Smile className="size-4.5 text-muted-foreground transition-colors group-hover:text-foreground" />
+                            )}
+                        </button>
+                    </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={6}>
+                    {hasCustomIcon
+                        ? "Change icon"
+                        : hasCoverFallback
+                            ? "Synced with cover · Click to customize"
+                            : "Choose icon (optional)"}
+                </TooltipContent>
+            </Tooltip>
+
+            <PopoverContent
+                align={align}
+                side={side}
+                sideOffset={8}
+                className="w-80 p-3"
+                onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                        e.stopPropagation();
+                        setOpen(false);
+                    }
+                }}
+            >
+                {/* Top Mode Switcher (Emoji | Image) + Sync with cover / Reset */}
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <div
+                        role="tablist"
+                        aria-label="Icon type"
+                        className="inline-flex rounded-lg border border-border/60 bg-muted/40 p-0.5"
+                    >
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === "emoji"}
+                            onClick={() => setActiveTab("emoji")}
+                            className={cn(
+                                "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                                activeTab === "emoji"
+                                    ? "bg-background text-foreground shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground",
+                            )}
+                        >
+                            <Smile className="size-3" />
+                            Emoji
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === "image"}
+                            onClick={() => setActiveTab("image")}
+                            className={cn(
+                                "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                                activeTab === "image"
+                                    ? "bg-background text-foreground shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground",
+                            )}
+                        >
+                            <ImageIcon className="size-3" />
+                            Image
+                        </button>
+                    </div>
+
+                    {hasCustomIcon && (
+                        <button
+                            type="button"
+                            onClick={handleSyncWithCover}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                        >
+                            <RotateCcw className="size-3" />
+                            {hasCoverFallback ? "Sync with cover" : "Reset"}
+                        </button>
+                    )}
+                </div>
+
+                {activeTab === "emoji" ? (
+                    <>
+                        {/* Search */}
+                        <div className="relative">
+                            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                                ref={searchInputRef}
+                                type="text"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Search icons (film, book, code...)"
+                                className="h-8 bg-background/80 pl-8 text-xs"
+                            />
+                        </div>
+
+                        {/* Category Tabs when not searching */}
+                        {!searchQuery.trim() && (
+                            <div className="mt-2.5 flex items-center gap-1 border-b border-border/50 pb-2">
+                                {EMOJI_CATEGORIES.map((cat) => (
+                                    <button
+                                        key={cat.id}
+                                        type="button"
+                                        onClick={() => setActiveCategory(cat.id)}
+                                        className={cn(
+                                            "cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                                            activeCategory === cat.id
+                                                ? "bg-accent text-foreground"
+                                                : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                                        )}
+                                    >
+                                        {cat.label}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Emoji Grid */}
+                        <div className="mt-2.5 max-h-48 overflow-y-auto pr-0.5">
+                            {filteredEmojis.length === 0 ? (
+                                <p className="py-6 text-center text-xs text-muted-foreground">
+                                    No matching icons. Paste any emoji below.
+                                </p>
+                            ) : (
+                                <div className="grid grid-cols-7 gap-1">
+                                    {filteredEmojis.map((entry) => {
+                                        const isSelected =
+                                            !hasImageIcon &&
+                                            icon.trim() === entry.emoji;
+                                        return (
+                                            <button
+                                                key={`${entry.category}-${entry.emoji}`}
+                                                type="button"
+                                                title={entry.name}
+                                                aria-label={`Select ${entry.name} ${entry.emoji}`}
+                                                aria-pressed={isSelected}
+                                                onClick={() => {
+                                                    onIconChange(entry.emoji);
+                                                    setOpen(false);
+                                                }}
+                                                className={cn(
+                                                    "flex h-8 cursor-pointer items-center justify-center rounded-lg text-base transition-all duration-100",
+                                                    isSelected
+                                                        ? "bg-primary/20 ring-1 ring-primary"
+                                                        : "hover:bg-muted/70 active:scale-95",
+                                                )}
+                                            >
+                                                {entry.emoji}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Custom Emoji Input + OS Shortcut */}
+                        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="text"
+                                    value={hasImageIcon ? "" : icon}
+                                    onClick={(e) => e.currentTarget.select()}
+                                    onChange={(e) =>
+                                        onIconChange(e.target.value)
+                                    }
+                                    placeholder="😀"
+                                    maxLength={4}
+                                    aria-label="Custom emoji"
+                                    className="size-7 rounded-md border border-border/80 bg-background text-center text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+                                />
+                                <span className="text-[11px] text-muted-foreground">
+                                    Custom emoji
+                                </span>
+                            </div>
+                            <kbd className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                                {emojiShortcutHint}
+                            </kbd>
+                        </div>
+                    </>
+                ) : (
+                    /* ─── Image Tab (URL-first, Drop, Upload & Focal Center Adjust) ─── */
+                    <div
+                        className="space-y-3"
+                        onPaste={(e) => {
+                            const extracted = extractImageFromDataTransfer(
+                                e.clipboardData,
+                            );
+                            if (extracted) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                void resolveMediaInputToSrc(extracted, {
+                                    maxDimension: 256,
+                                    quality: 0.85,
+                                })
+                                    .then(applyCustomImageIcon)
+                                    .catch((err) =>
+                                        setImageError(
+                                            err instanceof Error
+                                                ? err.message
+                                                : "Failed to paste icon image",
+                                        ),
+                                    );
+                            }
+                        }}
+                    >
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => void handleFileSelected(e)}
+                            className="hidden"
+                        />
+
+                        {/* URL Input (Primary) */}
+                        <div className="flex items-center gap-1.5">
+                            <div className="relative flex-1">
+                                <Link2 className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                                <Input
+                                    ref={imageUrlInputRef}
+                                    type="url"
+                                    value={imageUrlInput}
+                                    onChange={(e) => {
+                                        setImageUrlInput(e.target.value);
+                                        setImageError(null);
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            handleApplyImageUrl();
+                                        }
+                                    }}
+                                    placeholder="Paste image URL..."
+                                    className="h-8 bg-background/80 pl-8 text-xs"
+                                />
+                            </div>
+                            <Button
+                                type="button"
+                                size="xs"
+                                disabled={!imageUrlInput.trim()}
+                                onClick={handleApplyImageUrl}
+                                className="h-8 px-2.5 text-xs"
+                            >
+                                Apply
+                            </Button>
+                        </div>
+
+                        {/* Interactive Square Preview & Dropzone */}
+                        <div className="flex flex-col items-center gap-2">
+                            <div
+                                ref={previewBoxRef}
+                                onDragEnter={handleDragEnter}
+                                onDragOver={handleDragOver}
+                                onDragLeave={handleDragLeave}
+                                onDrop={(e) => void handleDrop(e)}
+                                onPointerDown={handlePointerDown}
+                                onPointerMove={handlePointerMove}
+                                onPointerUp={handlePointerUp}
+                                onPointerCancel={handlePointerUp}
+                                className={cn(
+                                    "relative flex size-28 items-center justify-center overflow-hidden rounded-xl border bg-muted/30 select-none transition-all",
+                                    hasImageIcon
+                                        ? "cursor-grab border-border/80 active:cursor-grabbing"
+                                        : "border-dashed border-border/70",
+                                    isDragOver &&
+                                    "border-2 border-dashed border-primary ring-4 ring-primary/20",
+                                )}
+                            >
+                                {hasImageIcon ? (
+                                    <>
+                                        <img
+                                            src={icon}
+                                            alt="Custom icon preview"
+                                            draggable={false}
+                                            referrerPolicy="no-referrer"
+                                            onError={() =>
+                                                setImageError(
+                                                    "Couldn't load image from this URL.",
+                                                )
+                                            }
+                                            style={{
+                                                objectPosition: `${iconPositionX}% ${iconPositionY}%`,
+                                            }}
+                                            className="h-full w-full object-cover"
+                                        />
+                                        <div
+                                            className={cn(
+                                                "pointer-events-none absolute inset-x-1 bottom-1 flex items-center justify-center gap-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] text-white backdrop-blur-xs transition-opacity",
+                                                isAdjustingCenter
+                                                    ? "opacity-100"
+                                                    : "opacity-80",
+                                            )}
+                                        >
+                                            <Move className="size-2.5" />
+                                            <span>
+                                                {isAdjustingCenter
+                                                    ? `${iconPositionX}% · ${iconPositionY}%`
+                                                    : "Drag center"}
+                                            </span>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="pointer-events-none flex flex-col items-center justify-center px-2 text-center">
+                                        <ImageIcon className="mb-1 size-5 text-muted-foreground/70" />
+                                        <span className="text-[11px] leading-tight text-muted-foreground">
+                                            {isDragOver
+                                                ? "Drop image"
+                                                : "Drop or paste image"}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Actions: Upload local file or Sync with cover */}
+                            <div className="flex w-full items-center justify-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={() =>
+                                        fileInputRef.current?.click()
+                                    }
+                                    className="gap-1.5 text-xs"
+                                >
+                                    <Upload className="size-3" />
+                                    Upload file
+                                </Button>
+
+                                {hasImageIcon && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="xs"
+                                        onClick={handleSyncWithCover}
+                                        className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                                    >
+                                        <RotateCcw className="size-3" />
+                                        {hasCoverFallback
+                                            ? "Sync with cover"
+                                            : "Remove"}
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+
+                        {imageError && (
+                            <p className="flex items-center gap-1.5 text-[11px] text-red-400">
+                                <AlertCircle className="size-3.5 shrink-0" />
+                                <span>{imageError}</span>
+                            </p>
+                        )}
+                    </div>
+                )}
+            </PopoverContent>
+        </Popover>
+    );
+}

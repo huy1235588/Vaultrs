@@ -44,13 +44,12 @@ import {
 import { cn } from "@/lib/utils";
 import type { AssetRole } from "@/core/types/common";
 import { useCollectionSettings } from "../hooks/useCollectionSettings";
+import { CollectionCard } from "./CollectionCard";
+import { CollectionCoverPicker } from "./CollectionCoverPicker";
+import { CollectionIcon } from "./CollectionIcon";
 import { DeleteCollectionDialog } from "./DeleteCollectionDialog";
+import { IconPickerPopover } from "./IconPickerPopover";
 import type { MediaSettings } from "../types";
-
-const ICON_PRESETS = [
-    "📁", "🎬", "📚", "🎮", "🎵", "📷", "🍳", "✈️",
-    "💼", "🏷️", "⭐", "📦", "🎨", "🚗", "☕", "💻",
-];
 
 const ROLE_OPTIONS: { value: AssetRole; label: string; desc: string }[] = [
     { value: "COVER", label: "Cover", desc: "Main display cover art" },
@@ -70,6 +69,27 @@ export function CollectionSettingsView() {
     const [name, setName] = useState(selectedCollection?.name ?? "");
     const [icon, setIcon] = useState(selectedCollection?.icon ?? "");
     const [description, setDescription] = useState(selectedCollection?.description ?? "");
+    const [coverPath, setCoverPath] = useState<string | null>(
+        selectedCollection?.cover_path ?? null,
+    );
+    const [coverGradient, setCoverGradient] = useState<string>(
+        selectedCollection?.cover_gradient ?? "ember",
+    );
+    const [coverPositionX, setCoverPositionX] = useState<number>(
+        selectedCollection?.cover_position_x ?? 50,
+    );
+    const [coverPositionY, setCoverPositionY] = useState<number>(
+        selectedCollection?.cover_position_y ?? 50,
+    );
+    const [coverZoom, setCoverZoom] = useState<number>(
+        selectedCollection?.cover_zoom ?? 100,
+    );
+    const [iconPositionX, setIconPositionX] = useState<number>(
+        selectedCollection?.icon_position_x ?? 50,
+    );
+    const [iconPositionY, setIconPositionY] = useState<number>(
+        selectedCollection?.icon_position_y ?? 50,
+    );
     const [savingGeneral, setSavingGeneral] = useState(false);
     const [generalSaved, setGeneralSaved] = useState(false);
     const [generalError, setGeneralError] = useState<string | null>(null);
@@ -84,6 +104,13 @@ export function CollectionSettingsView() {
             setName(selectedCollection.name);
             setIcon(selectedCollection.icon ?? "");
             setDescription(selectedCollection.description ?? "");
+            setCoverPath(selectedCollection.cover_path ?? null);
+            setCoverGradient(selectedCollection.cover_gradient ?? "ember");
+            setCoverPositionX(selectedCollection.cover_position_x ?? 50);
+            setCoverPositionY(selectedCollection.cover_position_y ?? 50);
+            setCoverZoom(selectedCollection.cover_zoom ?? 100);
+            setIconPositionX(selectedCollection.icon_position_x ?? 50);
+            setIconPositionY(selectedCollection.icon_position_y ?? 50);
             setGeneralError(null);
             setGeneralSaved(false);
         }
@@ -107,7 +134,14 @@ export function CollectionSettingsView() {
     const isGeneralDirty =
         name.trim() !== selectedCollection.name ||
         icon.trim() !== (selectedCollection.icon ?? "") ||
-        description.trim() !== (selectedCollection.description ?? "");
+        description.trim() !== (selectedCollection.description ?? "") ||
+        (coverPath ?? null) !== (selectedCollection.cover_path ?? null) ||
+        coverGradient !== (selectedCollection.cover_gradient ?? "ember") ||
+        coverPositionX !== (selectedCollection.cover_position_x ?? 50) ||
+        coverPositionY !== (selectedCollection.cover_position_y ?? 50) ||
+        coverZoom !== (selectedCollection.cover_zoom ?? 100) ||
+        iconPositionX !== (selectedCollection.icon_position_x ?? 50) ||
+        iconPositionY !== (selectedCollection.icon_position_y ?? 50);
 
     const handleSaveGeneral = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
@@ -119,8 +153,15 @@ export function CollectionSettingsView() {
         try {
             await editCollection(selectedCollection.id, {
                 name: name.trim(),
-                icon: icon.trim() || undefined,
-                description: description.trim() || undefined,
+                icon: icon.trim(),
+                description: description.trim(),
+                cover_path: coverPath ?? "",
+                cover_gradient: coverGradient,
+                cover_position_x: coverPositionX,
+                cover_position_y: coverPositionY,
+                cover_zoom: coverZoom,
+                icon_position_x: iconPositionX,
+                icon_position_y: iconPositionY,
             });
             setGeneralSaved(true);
             setTimeout(() => setGeneralSaved(false), 2500);
@@ -176,7 +217,18 @@ export function CollectionSettingsView() {
                             onClick={() => setActiveSubView("items")}
                             className="flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer"
                         >
-                            <span>{selectedCollection.icon || "📁"}</span>
+                            <CollectionIcon
+                                icon={selectedCollection.icon}
+                                coverPath={selectedCollection.cover_path}
+                                coverPositionX={selectedCollection.cover_position_x}
+                                coverPositionY={selectedCollection.cover_position_y}
+                                coverZoom={selectedCollection.cover_zoom}
+                                iconPositionX={selectedCollection.icon_position_x}
+                                iconPositionY={selectedCollection.icon_position_y}
+                                coverGradient={selectedCollection.cover_gradient}
+                                fallbackSeed={selectedCollection.name}
+                                size="xs"
+                            />
                             <span className="font-medium">{selectedCollection.name}</span>
                         </button>
                         <span className="opacity-40">/</span>
@@ -230,68 +282,72 @@ export function CollectionSettingsView() {
                     <CardContent>
                         <form onSubmit={handleSaveGeneral} className="space-y-5">
                             <div className="space-y-2">
-                                <Label htmlFor="collection-name" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Name <span className="text-destructive">*</span>
+                                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                    Cover Image &amp; Theme
                                 </Label>
-                                <Input
-                                    id="collection-name"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="Collection name..."
-                                    className="max-w-md"
+                                <CollectionCoverPicker
+                                    coverPath={coverPath}
+                                    coverGradient={coverGradient}
+                                    coverPositionX={coverPositionX}
+                                    coverPositionY={coverPositionY}
+                                    coverZoom={coverZoom}
+                                    fallbackSeed={name.trim() || "Untitled"}
+                                    onCoverPathChange={setCoverPath}
+                                    onCoverGradientChange={setCoverGradient}
+                                    onCoverPositionXChange={setCoverPositionX}
+                                    onCoverPositionYChange={setCoverPositionY}
+                                    onCoverZoomChange={setCoverZoom}
+                                    className="max-w-xl"
                                 />
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="collection-icon" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Icon / Emoji
+                                <Label htmlFor="collection-name" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                    Name &amp; Icon <span className="text-destructive">*</span>
                                 </Label>
-                                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                                    <Input
-                                        id="collection-icon"
-                                        value={icon}
-                                        onChange={(e) => setIcon(e.target.value)}
-                                        placeholder="📁"
-                                        maxLength={4}
-                                        className="w-16 text-center text-xl shrink-0"
+                                <div className="flex items-center gap-2 max-w-md">
+                                    <IconPickerPopover
+                                        icon={icon}
+                                        onIconChange={setIcon}
+                                        coverPath={coverPath}
+                                        coverPositionX={coverPositionX}
+                                        coverPositionY={coverPositionY}
+                                        coverZoom={coverZoom}
+                                        coverGradient={coverGradient}
+                                        iconPositionX={iconPositionX}
+                                        iconPositionY={iconPositionY}
+                                        onIconPositionChange={(x, y) => {
+                                            setIconPositionX(x);
+                                            setIconPositionY(y);
+                                        }}
                                     />
-                                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                        {ICON_PRESETS.map((preset) => (
-                                            <button
-                                                key={preset}
-                                                type="button"
-                                                onClick={() => setIcon(preset)}
-                                                className={cn(
-                                                    "flex size-8 items-center justify-center rounded-lg border text-base transition-all hover:bg-muted cursor-pointer",
-                                                    icon === preset
-                                                        ? "border-primary bg-primary/10 ring-1 ring-primary/40 scale-105"
-                                                        : "border-border/60 bg-muted/20",
-                                                )}
-                                            >
-                                                {preset}
-                                            </button>
-                                        ))}
-                                    </div>
+                                    <Input
+                                        id="collection-name"
+                                        value={name}
+                                        onChange={(e) => setName(e.target.value)}
+                                        placeholder="Collection name..."
+                                        className="h-11 flex-1"
+                                    />
                                 </div>
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="space-y-2 max-w-sm">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Live Preview
+                                    Card Preview
                                 </span>
-                                <div className="flex items-center gap-3 rounded-xl border border-dashed border-border/80 bg-muted/20 p-3.5 max-w-md">
-                                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-xl shadow-xs">
-                                        {icon || "📁"}
-                                    </span>
-                                    <div className="min-w-0">
-                                        <div className="text-sm font-semibold truncate text-foreground">
-                                            {name.trim() || "Untitled Collection"}
-                                        </div>
-                                        <div className="text-xs text-muted-foreground truncate">
-                                            {description.trim() || "No description provided"}
-                                        </div>
-                                    </div>
-                                </div>
+                                <CollectionCard
+                                    name={name}
+                                    icon={icon}
+                                    description={description}
+                                    coverPath={coverPath}
+                                    coverGradient={coverGradient}
+                                    coverPositionX={coverPositionX}
+                                    coverPositionY={coverPositionY}
+                                    coverZoom={coverZoom}
+                                    iconPositionX={iconPositionX}
+                                    iconPositionY={iconPositionY}
+                                    itemCount={selectedCollection.item_count ?? 0}
+                                />
                             </div>
 
                             <div className="space-y-2">

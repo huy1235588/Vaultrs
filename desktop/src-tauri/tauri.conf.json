@@ -20,11 +20,12 @@
                 "resizable": true,
                 "fullscreen": false,
                 "center": true,
-                "maximized": true
+                "maximized": true,
+                "dragDropEnabled": false
             }
         ],
         "security": {
-            "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https:; style-src 'self' 'unsafe-inline'",
+            "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https: http: blob: data:; style-src 'self' 'unsafe-inline'",
             "assetProtocol": {
                 "enable": true,
                 "scope": ["**"]

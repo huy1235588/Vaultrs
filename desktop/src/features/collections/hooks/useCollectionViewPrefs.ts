@@ -94,9 +94,26 @@ function defaultsFromSettings(
         "MEDIUM";
     const cardWidth =
         cardSize === "SMALL" ? 160 : cardSize === "LARGE" ? 260 : 200;
-    const cardHeight =
+    const validAspects: CardAspectPreset[] = [
+        "poster",
+        "book",
+        "square",
+        "landscape",
+        "video",
+        "custom",
+    ];
+    const configuredAspect = settings?.appearance.card_aspect_ratio;
+    const aspectPreset: CardAspectPreset =
+        configuredAspect && validAspects.includes(configuredAspect)
+            ? configuredAspect
+            : "poster";
+    const defaultHeight =
         cardSize === "SMALL" ? 220 : cardSize === "LARGE" ? 360 : 280;
-    const aspectPreset: CardAspectPreset = "poster";
+    const cardHeight = calculateHeightFromAspect(
+        cardWidth,
+        aspectPreset,
+        defaultHeight,
+    );
     const showTitleOnCard = settings?.appearance.show_title_on_card ?? true;
     const showPropertiesOnCard = true;
     const showDateOnCard = true;
@@ -188,16 +205,30 @@ export function useCollectionViewPrefs(
     );
 
     const prevIdRef = useRef<number | undefined>(undefined);
+    const appliedSettingsForIdRef = useRef<number | undefined>(undefined);
 
     useEffect(() => {
         if (collectionId === undefined) return;
-        if (prevIdRef.current === collectionId) return;
+
+        const isNewCollectionSwitch = prevIdRef.current !== collectionId;
+        const settingsJustArrivedWithoutSavedOverride =
+            settings !== null &&
+            settings.collection_id === collectionId &&
+            appliedSettingsForIdRef.current !== collectionId &&
+            readPrefs(collectionId) === undefined;
+
+        if (!isNewCollectionSwitch && !settingsJustArrivedWithoutSavedOverride) {
+            return;
+        }
 
         prevIdRef.current = collectionId;
+        if (settings !== null && settings.collection_id === collectionId) {
+            appliedSettingsForIdRef.current = collectionId;
+        }
 
         const resolved = resolvePrefs(collectionId);
         setPrefsState(resolved);
-    }, [collectionId, resolvePrefs]);
+    }, [collectionId, settings, resolvePrefs]);
 
     const persist = useCallback(
         (updated: Required<CollectionViewPrefs>) => {

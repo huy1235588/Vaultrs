@@ -13,6 +13,7 @@ import {
     attributeService,
     collectionService,
     type Attribute,
+    type CardAspectPreset,
     type Collection,
     type CreateAttributeDto,
     type CreateCollectionDto,
@@ -22,10 +23,20 @@ import {
 
 export type CollectionSubView = "items" | "fields" | "settings";
 
+export interface CreateCollectionDraft {
+    initialName?: string;
+    initialIcon?: string;
+    initialViewMode?: "LIST" | "GRID";
+    initialGradient?: string;
+    initialAspectPreset?: CardAspectPreset;
+}
+
 interface CollectionState {
     collections: Collection[];
     selectedCollection: Collection | null;
     activeSubView: CollectionSubView;
+    isCreatingCollection: boolean;
+    createDraft: CreateCollectionDraft | null;
     loading: boolean;
     error: string | null;
     attributes: Attribute[];
@@ -36,6 +47,8 @@ interface CollectionActions {
     loadCollections: (silent?: boolean) => Promise<void>;
     selectCollection: (id: number | null, subView?: CollectionSubView) => void;
     setActiveSubView: (view: CollectionSubView) => void;
+    openCreateCollection: (draft?: CreateCollectionDraft) => void;
+    closeCreateCollection: () => void;
     addCollection: (dto: CreateCollectionDto) => Promise<Collection>;
     editCollection: (
         id: number,
@@ -61,10 +74,26 @@ export function CollectionProvider({
     const [selectedCollection, setSelectedCollection] =
         useState<Collection | null>(null);
     const [activeSubView, setActiveSubView] = useState<CollectionSubView>("items");
+    const [isCreatingCollection, setIsCreatingCollection] = useState(false);
+    const [createDraft, setCreateDraft] =
+        useState<CreateCollectionDraft | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attributes, setAttributes] = useState<Attribute[]>([]);
     const [attributesLoading, setAttributesLoading] = useState(false);
+
+    const openCreateCollection = useCallback(
+        (draft?: CreateCollectionDraft) => {
+            setCreateDraft(draft ?? null);
+            setIsCreatingCollection(true);
+        },
+        [],
+    );
+
+    const closeCreateCollection = useCallback(() => {
+        setIsCreatingCollection(false);
+        setCreateDraft(null);
+    }, []);
 
     const loadCollections = useCallback(async (silent = false) => {
         if (!silent) {
@@ -91,6 +120,8 @@ export function CollectionProvider({
 
     const selectCollection = useCallback(
         (id: number | null, subView: CollectionSubView = "items") => {
+            setIsCreatingCollection(false);
+            setCreateDraft(null);
             if (id === null) {
                 setSelectedCollection(null);
                 setActiveSubView("items");
@@ -109,6 +140,8 @@ export function CollectionProvider({
             const data = await collectionService.getCollections();
             setCollections(data);
             const nextSelected = data.find((c) => c.id === created.id) ?? created;
+            setIsCreatingCollection(false);
+            setCreateDraft(null);
             setSelectedCollection(nextSelected);
             setActiveSubView("items");
             return nextSelected;
@@ -197,6 +230,8 @@ export function CollectionProvider({
             collections,
             selectedCollection,
             activeSubView,
+            isCreatingCollection,
+            createDraft,
             loading,
             error,
             attributes,
@@ -204,6 +239,8 @@ export function CollectionProvider({
             loadCollections,
             selectCollection,
             setActiveSubView,
+            openCreateCollection,
+            closeCreateCollection,
             addCollection,
             editCollection,
             removeCollection,
@@ -216,6 +253,8 @@ export function CollectionProvider({
             collections,
             selectedCollection,
             activeSubView,
+            isCreatingCollection,
+            createDraft,
             loading,
             error,
             attributes,
@@ -223,6 +262,8 @@ export function CollectionProvider({
             loadCollections,
             selectCollection,
             setActiveSubView,
+            openCreateCollection,
+            closeCreateCollection,
             addCollection,
             editCollection,
             removeCollection,

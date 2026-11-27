@@ -14,6 +14,13 @@ export interface Collection extends BaseEntity {
     slug: string;
     icon: string | null;
     description: string | null;
+    cover_path: string | null;
+    cover_gradient: string | null;
+    cover_position_x: number | null;
+    cover_position_y: number | null;
+    cover_zoom: number | null;
+    icon_position_x: number | null;
+    icon_position_y: number | null;
     item_count?: number;
 }
 
@@ -22,12 +29,26 @@ export interface CreateCollectionDto {
     slug?: string;
     icon?: string;
     description?: string;
+    cover_path?: string;
+    cover_gradient?: string;
+    cover_position_x?: number;
+    cover_position_y?: number;
+    cover_zoom?: number;
+    icon_position_x?: number;
+    icon_position_y?: number;
 }
 
 export interface UpdateCollectionDto {
     name?: string;
     icon?: string;
     description?: string;
+    cover_path?: string;
+    cover_gradient?: string;
+    cover_position_x?: number;
+    cover_position_y?: number;
+    cover_zoom?: number;
+    icon_position_x?: number;
+    icon_position_y?: number;
 }
 
 /** Field type enum (mirrors Rust FieldType). */
@@ -109,6 +130,7 @@ export interface AppearanceSettings {
     default_view_mode: "LIST" | "GRID";
     card_size: "SMALL" | "MEDIUM" | "LARGE";
     show_title_on_card: boolean;
+    card_aspect_ratio?: CardAspectPreset;
 }
 
 /** Media settings for a collection. */

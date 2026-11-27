@@ -35,3 +35,10 @@ _Avoid_: Asset Type, Attachment Slot, Tag
 **Collection Settings**:
 Persistent, collection-level schema configuration defining default presentation layout, media display roles, and browsing rules.
 _Avoid_: Preferences, Collection Config, App Settings
+
+## Image & Media Policy (URL-First, No Local Writes)
+
+- **URL-first priority**: External image URLs (`http://`, `https://`) are the primary media source and are stored verbatim in SQLite (`cover_path`, `icon`).
+- **Never download images from URLs to the local filesystem.**
+- **Never write or persist collection cover or icon files to local disk.**
+- **Client-side fallback only for local/clipboard binaries**: When a user supplies a local file or binary clipboard image without an external URL, encode/compress it client-side in memory as an inline `data:image/...` URI rather than writing any file to disk.

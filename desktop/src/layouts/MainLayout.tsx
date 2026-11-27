@@ -7,10 +7,16 @@ import { Header } from "./Header";
 interface MainLayoutProps {
     children: React.ReactNode;
     onAddItem?: () => void;
+    onAddCollection?: () => void;
     onOpenSettings?: () => void;
 }
 
-export function MainLayout({ children, onAddItem, onOpenSettings }: MainLayoutProps) {
+export function MainLayout({
+    children,
+    onAddItem,
+    onAddCollection,
+    onOpenSettings,
+}: MainLayoutProps) {
     return (
         <div className="flex h-screen overflow-hidden bg-background">
             <a
@@ -23,9 +29,15 @@ export function MainLayout({ children, onAddItem, onOpenSettings }: MainLayoutPr
             <Sidebar onOpenSettings={onOpenSettings} />
 
             <main className="flex flex-1 flex-col overflow-hidden">
-                <Header onAddItem={onAddItem} />
+                <Header
+                    onAddItem={onAddItem}
+                    onAddCollection={onAddCollection}
+                />
 
-                <div id="main-content" className="flex-1 overflow-y-auto p-6 lg:p-8">
+                <div
+                    id="main-content"
+                    className="flex-1 overflow-y-auto p-6 lg:p-8"
+                >
                     {children}
                 </div>
             </main>

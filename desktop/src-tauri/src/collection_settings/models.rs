@@ -51,6 +51,8 @@ pub struct AppearanceSettings {
     pub card_size: String,
     #[serde(default = "default_true")]
     pub show_title_on_card: bool,
+    #[serde(default = "default_card_aspect_ratio")]
+    pub card_aspect_ratio: String,
 }
 
 fn default_view_mode() -> String {
@@ -62,6 +64,9 @@ fn default_card_size() -> String {
 fn default_true() -> bool {
     true
 }
+fn default_card_aspect_ratio() -> String {
+    "poster".to_string()
+}
 
 impl Default for AppearanceSettings {
     fn default() -> Self {
@@ -69,6 +74,7 @@ impl Default for AppearanceSettings {
             default_view_mode: default_view_mode(),
             card_size: default_card_size(),
             show_title_on_card: true,
+            card_aspect_ratio: default_card_aspect_ratio(),
         }
     }
 }

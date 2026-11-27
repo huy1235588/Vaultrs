@@ -16,6 +16,7 @@ import { useCollections } from "@/core/context/CollectionContext";
 import { useItem } from "@/core/context/ItemContext";
 import { useDebounce } from "@/core/hooks/useDebounce";
 import {
+    CollectionIcon,
     DeleteCollectionDialog,
     ViewOptionsDrawer,
     useCollectionSettings,
@@ -116,9 +117,19 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
             <div className="mb-5 flex items-start justify-between gap-4 border-b border-border/50 pb-5">
                 <div className="flex items-center gap-3.5">
                     <div className="relative">
-                        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/50 bg-gradient-to-br from-muted/60 to-muted/20 text-2xl leading-none shadow-sm">
-                            {selectedCollection.icon || "📁"}
-                        </span>
+                        <CollectionIcon
+                            icon={selectedCollection.icon}
+                            coverPath={selectedCollection.cover_path}
+                            coverPositionX={selectedCollection.cover_position_x}
+                            coverPositionY={selectedCollection.cover_position_y}
+                            coverZoom={selectedCollection.cover_zoom}
+                            iconPositionX={selectedCollection.icon_position_x}
+                            iconPositionY={selectedCollection.icon_position_y}
+                            coverGradient={selectedCollection.cover_gradient}
+                            fallbackSeed={selectedCollection.name}
+                            size="xl"
+                            className="border border-border/50 bg-gradient-to-br from-muted/60 to-muted/20 shadow-sm"
+                        />
                         <span className="absolute -bottom-0.5 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full bg-gradient-to-r from-primary/60 to-orange-400/60" />
                     </div>
                     <div>
