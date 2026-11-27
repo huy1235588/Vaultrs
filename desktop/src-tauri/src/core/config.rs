@@ -2,11 +2,12 @@
 
 use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
-use tauri::Manager;
 
 use crate::core::error::AppError;
 
 pub const SETTINGS_FILE_NAME: &str = "vaultrs-settings.json";
+pub const WEBVIEW_DATA_DIR_NAME: &str = "webview-data";
+pub const LOGS_DIR_NAME: &str = "logs";
 pub const DB_FILE_NAME: &str = "vaultrs.db";
 pub const STORAGE_DIR_NAME: &str = "vault-storage";
 pub const MAX_RECENT_VAULTS: usize = 5;
@@ -22,7 +23,7 @@ pub struct RecentVaultEntry {
     pub last_opened: u64,
 }
 
-/// Machine-level application settings persisted in standard OS config directory.
+/// Application-level settings persisted alongside the running executable.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 pub struct AppSettings {
     /// User-configured root directory for the active vault.
@@ -159,18 +160,38 @@ pub fn validate_vault_directory(path: &Path) -> VaultDirectoryStatus {
     }
 }
 
-/// Path to the machine-level settings file in standard app config directory.
-pub fn get_settings_file_path(app: &tauri::AppHandle) -> Result<PathBuf, AppError> {
-    let config_dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|e| AppError::Internal(format!("Failed to determine app config directory: {e}")))?;
-    Ok(config_dir.join(SETTINGS_FILE_NAME))
+/// Resolve the directory containing the currently running executable.
+///
+/// All app-level runtime files (settings, WebView2 user data, logs) are stored
+/// alongside the executable so Vaultrs never writes to OS system drive directories
+/// such as `C:\Users\<user>\AppData\Local` or `AppData\Roaming`.
+pub fn get_app_exe_dir() -> Result<PathBuf, AppError> {
+    let exe_path = std::env::current_exe()
+        .map_err(|e| AppError::Internal(format!("Failed to determine executable path: {e}")))?;
+    let exe_dir = exe_path
+        .parent()
+        .ok_or_else(|| AppError::Internal("Executable path has no parent directory".into()))?;
+    Ok(exe_dir.to_path_buf())
 }
 
-/// Load machine-level settings from disk, returning default if file does not exist.
-pub fn load_app_settings(app: &tauri::AppHandle) -> AppSettings {
-    match get_settings_file_path(app) {
+/// Path to the WebView2 user data directory alongside the executable.
+pub fn get_webview_data_dir() -> Result<PathBuf, AppError> {
+    Ok(get_app_exe_dir()?.join(WEBVIEW_DATA_DIR_NAME))
+}
+
+/// Path to the application logs directory alongside the executable.
+pub fn get_logs_dir() -> Result<PathBuf, AppError> {
+    Ok(get_app_exe_dir()?.join(LOGS_DIR_NAME))
+}
+
+/// Path to the application settings file alongside the executable.
+pub fn get_settings_file_path() -> Result<PathBuf, AppError> {
+    Ok(get_app_exe_dir()?.join(SETTINGS_FILE_NAME))
+}
+
+/// Load application settings from disk, returning default if file does not exist.
+pub fn load_app_settings() -> AppSettings {
+    match get_settings_file_path() {
         Ok(path) => {
             if path.exists() {
                 match std::fs::read_to_string(&path) {
@@ -191,9 +212,9 @@ pub fn load_app_settings(app: &tauri::AppHandle) -> AppSettings {
     }
 }
 
-/// Save machine-level settings to disk.
-pub fn save_app_settings(app: &tauri::AppHandle, settings: &AppSettings) -> Result<(), AppError> {
-    let path = get_settings_file_path(app)?;
+/// Save application settings to disk alongside the executable.
+pub fn save_app_settings(settings: &AppSettings) -> Result<(), AppError> {
+    let path = get_settings_file_path()?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -303,5 +324,22 @@ mod tests {
         assert_eq!(validate_vault_directory(&temp_dir), VaultDirectoryStatus::ValidExistingVault);
 
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_portable_paths_are_colocated_with_exe() {
+        let exe_dir = get_app_exe_dir().expect("Should resolve exe dir");
+        assert_eq!(
+            get_settings_file_path().expect("Should resolve settings path"),
+            exe_dir.join(SETTINGS_FILE_NAME)
+        );
+        assert_eq!(
+            get_webview_data_dir().expect("Should resolve webview data dir"),
+            exe_dir.join(WEBVIEW_DATA_DIR_NAME)
+        );
+        assert_eq!(
+            get_logs_dir().expect("Should resolve logs dir"),
+            exe_dir.join(LOGS_DIR_NAME)
+        );
     }
 }

@@ -1,7 +1,8 @@
 /**
  * CreateCollectionView — Cover-first, zero-friction collection creation workspace
  * with inline Notion-style Emoji/Image icon popover, URL-first browser drag & drop
- * + Ctrl+V media input (zero local disk writes), 2D pan + zoom, quick preset chips,
+ * + Ctrl+V media input (external URLs stored directly without downloading; local
+ * files & clipboard images saved to vault-storage), 2D pan + zoom, quick preset chips,
  * auto-grow description, grid aspect ratio selector, and interactive Live Preview.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -33,8 +34,10 @@ import {
 } from "../constants/collectionThemes";
 import type { CardAspectPreset } from "../types";
 import {
+    commitMediaValue,
     extractImageFromDataTransfer,
     isLikelySingleUrl,
+    releaseStagedMedia,
     resolveMediaInputToSrc,
     type ExtractedMediaInput,
 } from "../utils/mediaDrop";
@@ -140,6 +143,36 @@ export function CreateCollectionView() {
     const descriptionRef = useRef<HTMLTextAreaElement>(null);
     const coverZoneRef = useRef<HTMLDivElement | null>(null);
     const previewCardRef = useRef<HTMLDivElement | null>(null);
+    const stagedCoverRef = useRef<string | null>(null);
+    const stagedIconRef = useRef<string>("");
+
+    const handleCoverPathChange = useCallback((nextPath: string | null) => {
+        setCoverPath((prev) => {
+            if (prev && prev !== nextPath) {
+                releaseStagedMedia(prev);
+            }
+            stagedCoverRef.current = nextPath;
+            return nextPath;
+        });
+    }, []);
+
+    const handleIconChange = useCallback((nextIcon: string) => {
+        setIcon((prev) => {
+            if (prev && prev !== nextIcon) {
+                releaseStagedMedia(prev);
+            }
+            stagedIconRef.current = nextIcon;
+            return nextIcon;
+        });
+    }, []);
+
+    // Release any staged in-memory blob previews if the user cancels/unmounts
+    useEffect(() => {
+        return () => {
+            releaseStagedMedia(stagedCoverRef.current);
+            releaseStagedMedia(stagedIconRef.current);
+        };
+    }, []);
 
     // Sync draft values when triggered from an onboarding preset
     useEffect(() => {
@@ -186,11 +219,8 @@ export function CreateCollectionView() {
             setImportingCover(true);
             setCoverError(null);
             try {
-                const src = await resolveMediaInputToSrc(input, {
-                    maxDimension: 1280,
-                    quality: 0.82,
-                });
-                setCoverPath(src);
+                const src = await resolveMediaInputToSrc(input);
+                handleCoverPathChange(src);
                 setCoverPositionX(50);
                 setCoverPositionY(50);
                 setCoverZoom(100);
@@ -204,7 +234,7 @@ export function CreateCollectionView() {
                 setImportingCover(false);
             }
         },
-        [],
+        [handleCoverPathChange],
     );
 
     // Global Ctrl+V / Cmd+V paste anywhere in the form (URL-first, binary fallback)
@@ -269,12 +299,24 @@ export function CreateCollectionView() {
         setError(null);
 
         try {
+            // Commit any staged local/clipboard images to vault-storage only upon creation
+            const committedCoverPath = await commitMediaValue(coverPath);
+            if (committedCoverPath !== coverPath) {
+                handleCoverPathChange(committedCoverPath);
+            }
+
+            const trimmedIcon = icon.trim();
+            const committedIcon = await commitMediaValue(trimmedIcon);
+            if ((committedIcon ?? "") !== trimmedIcon) {
+                handleIconChange(committedIcon ?? "");
+            }
+
             const created = await addCollection({
                 name: trimmedName,
                 slug: slug || undefined,
-                icon: icon.trim() || undefined,
+                icon: committedIcon || undefined,
                 description: trimmedDesc || undefined,
-                cover_path: coverPath ?? undefined,
+                cover_path: committedCoverPath ?? undefined,
                 cover_gradient: coverGradient,
                 cover_position_x: Math.round(coverPositionX),
                 cover_position_y: Math.round(coverPositionY),
@@ -313,6 +355,8 @@ export function CreateCollectionView() {
         coverPositionY,
         coverZoom,
         defaultViewMode,
+        handleCoverPathChange,
+        handleIconChange,
         icon,
         iconPositionX,
         iconPositionY,
@@ -438,7 +482,7 @@ export function CreateCollectionView() {
                             coverPositionY={coverPositionY}
                             coverZoom={coverZoom}
                             fallbackSeed={trimmedName || "Untitled"}
-                            onCoverPathChange={setCoverPath}
+                            onCoverPathChange={handleCoverPathChange}
                             onCoverGradientChange={setCoverGradient}
                             onCoverPositionXChange={setCoverPositionX}
                             onCoverPositionYChange={setCoverPositionY}
@@ -478,7 +522,7 @@ export function CreateCollectionView() {
                         <div className="flex items-center gap-2">
                             <IconPickerPopover
                                 icon={icon}
-                                onIconChange={setIcon}
+                                onIconChange={handleIconChange}
                                 coverPath={coverPath}
                                 coverPositionX={coverPositionX}
                                 coverPositionY={coverPositionY}

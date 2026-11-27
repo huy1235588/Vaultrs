@@ -14,4 +14,8 @@ Single-context layout. See `docs/agents/domain.md`.
 
 ### Media policy
 
-URL-first, zero-local-file-saving for collection covers and icons. Never download images from URLs or write collection cover/icon files to local disk. See `CONTEXT.md`.
+Never download external image URLs (`http://`, `https://`) to local disk — store URLs verbatim. Local image files and binary clipboard images are saved into the active vault's `vault-storage/` directory and referenced by vault-relative path. See `CONTEXT.md`.
+
+### Storage policy
+
+Strict zero writes to the `C:\` drive (never `AppData\Local` or `AppData\Roaming`). Store all app-level runtime files (settings, WebView2 data, logs) in the same directory as the running executable. Never use Tauri OS path resolvers (`app_*_dir()`) or default `TargetKind::LogDir`. See `CONTEXT.md`.

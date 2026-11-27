@@ -56,3 +56,18 @@ pub async fn delete_collection(
     let db = vault.get_db().await?;
     CollectionService::delete(&db, id).await
 }
+
+/// Save a local image file or clipboard binary image into `vault-storage/collections/`
+/// and return its vault-relative path (e.g., `collections/<uuid>.png`).
+///
+/// External HTTP/HTTPS image URLs must never be downloaded through this command;
+/// they are persisted verbatim as URLs.
+#[tauri::command]
+pub async fn save_collection_media(
+    vault: State<'_, AppVaultState>,
+    bytes: Vec<u8>,
+    extension: String,
+) -> Result<String, AppError> {
+    let storage = vault.get_storage().await?;
+    storage.save_collection_media(&bytes, &extension)
+}

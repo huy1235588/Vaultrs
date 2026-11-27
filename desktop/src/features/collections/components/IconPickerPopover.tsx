@@ -21,6 +21,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useResolvedAssetUrl } from "@/core/utils/assetResolver";
 import { cn } from "@/lib/utils";
 import {
     EMOJI_CATEGORIES,
@@ -28,12 +29,13 @@ import {
     type EmojiCategoryId,
 } from "../constants/collectionThemes";
 import {
-    encodeImageFileToDataUrl,
     extractImageFromDataTransfer,
     hasImageDragPayload,
+    isExternalImageUrl,
     isImageUrlValue,
     normalizeImageUrl,
     resolveMediaInputToSrc,
+    stageImageFile,
 } from "../utils/mediaDrop";
 import { CollectionIcon } from "./CollectionIcon";
 
@@ -97,7 +99,7 @@ export function IconPickerPopover({
         useState<EmojiCategoryId>("popular");
 
     const [imageUrlInput, setImageUrlInput] = useState(() =>
-        isImageUrlValue(icon) && !icon.startsWith("data:") ? icon : "",
+        isExternalImageUrl(icon) ? icon : "",
     );
     const [imageError, setImageError] = useState<string | null>(null);
     const [isDragOver, setIsDragOver] = useState(false);
@@ -118,6 +120,7 @@ export function IconPickerPopover({
 
     const hasCustomIcon = icon.trim().length > 0;
     const hasImageIcon = isImageUrlValue(icon);
+    const resolvedIconUrl = useResolvedAssetUrl(hasImageIcon ? icon : null);
     const hasCoverFallback = Boolean(coverPath || coverUrlOverride);
 
     useEffect(() => {
@@ -126,7 +129,7 @@ export function IconPickerPopover({
             setImageError(null);
             if (isImageUrlValue(icon)) {
                 setActiveTab("image");
-                setImageUrlInput(icon.startsWith("data:") ? "" : icon);
+                setImageUrlInput(isExternalImageUrl(icon) ? icon : "");
             } else {
                 setImageUrlInput("");
             }
@@ -160,7 +163,7 @@ export function IconPickerPopover({
             setImageError(null);
             onIconChange(src);
             onIconPositionChange?.(50, 50);
-            setImageUrlInput(src.startsWith("data:") ? "" : src);
+            setImageUrlInput(isExternalImageUrl(src) ? src : "");
         },
         [onIconChange, onIconPositionChange],
     );
@@ -180,13 +183,13 @@ export function IconPickerPopover({
             e.target.value = "";
             if (!file) return;
             try {
-                const dataUrl = await encodeImageFileToDataUrl(file, 256, 0.85);
-                applyCustomImageIcon(dataUrl);
+                const stagedUrl = stageImageFile(file);
+                applyCustomImageIcon(stagedUrl);
             } catch (err) {
                 setImageError(
                     err instanceof Error
                         ? err.message
-                        : "Failed to read image file",
+                        : "Failed to load image file",
                 );
             }
         },
@@ -238,10 +241,7 @@ export function IconPickerPopover({
             return;
         }
         try {
-            const src = await resolveMediaInputToSrc(extracted, {
-                maxDimension: 256,
-                quality: 0.85,
-            });
+            const src = await resolveMediaInputToSrc(extracted);
             applyCustomImageIcon(src);
         } catch (err) {
             setImageError(
@@ -510,10 +510,7 @@ export function IconPickerPopover({
                             if (extracted) {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                void resolveMediaInputToSrc(extracted, {
-                                    maxDimension: 256,
-                                    quality: 0.85,
-                                })
+                                void resolveMediaInputToSrc(extracted)
                                     .then(applyCustomImageIcon)
                                     .catch((err) =>
                                         setImageError(
@@ -588,10 +585,10 @@ export function IconPickerPopover({
                                     "border-2 border-dashed border-primary ring-4 ring-primary/20",
                                 )}
                             >
-                                {hasImageIcon ? (
+                                {hasImageIcon && resolvedIconUrl ? (
                                     <>
                                         <img
-                                            src={icon}
+                                            src={resolvedIconUrl}
                                             alt="Custom icon preview"
                                             draggable={false}
                                             referrerPolicy="no-referrer"

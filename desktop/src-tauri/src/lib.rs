@@ -18,23 +18,55 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Redirect WebView2 user data folder to the executable directory before Tauri/WebView2 starts
+    // so nothing is ever written to C:\Users\<user>\AppData\Local.
+    if let Ok(webview_data_dir) = core::config::get_webview_data_dir() {
+        let _ = std::fs::create_dir_all(&webview_data_dir);
+        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &webview_data_dir);
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            // Initialize logging in debug mode
+            // Initialize logging in debug mode, strictly writing logs alongside the executable
+            // (never to OS AppData\Local log directory).
             if cfg!(debug_assertions) {
+                let logs_dir = core::config::get_logs_dir()
+                    .map_err(|e| std::io::Error::other(e.to_string()))?;
+                std::fs::create_dir_all(&logs_dir)?;
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
+                        .clear_targets()
+                        .target(tauri_plugin_log::Target::new(
+                            tauri_plugin_log::TargetKind::Stdout,
+                        ))
+                        .target(tauri_plugin_log::Target::new(
+                            tauri_plugin_log::TargetKind::Folder {
+                                path: logs_dir,
+                                file_name: None,
+                            },
+                        ))
                         .level(log::LevelFilter::Info)
                         .build(),
                 )?;
             }
 
+            // Create configured windows programmatically with explicit data_directory alongside the executable
+            // so WebView2 never falls back to AppData\Local.
+            let webview_data_dir = core::config::get_webview_data_dir()
+                .map_err(|e| std::io::Error::other(e.to_string()))?;
+            std::fs::create_dir_all(&webview_data_dir)?;
+            for window_config in &app.config().app.windows {
+                tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?
+                    .data_directory(webview_data_dir.clone())
+                    .build()?;
+            }
+
             // Create dynamic AppVaultState
             let vault_state = core::state::AppVaultState::new();
 
-            // Check if machine bootstrap settings have a configured vault_root_path
-            let settings = core::config::load_app_settings(app.handle());
+            // Check if portable bootstrap settings have a configured vault_root_path
+            let settings = core::config::load_app_settings();
             if let Some(ref path_str) = settings.vault_root_path {
                 let path = PathBuf::from(path_str);
                 if path.exists() {
@@ -73,6 +105,7 @@ pub fn run() {
             collections::commands::create_collection,
             collections::commands::update_collection,
             collections::commands::delete_collection,
+            collections::commands::save_collection_media,
             // Item commands
             items::commands::get_items,
             items::commands::get_items_cursor,

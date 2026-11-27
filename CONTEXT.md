@@ -36,9 +36,18 @@ _Avoid_: Asset Type, Attachment Slot, Tag
 Persistent, collection-level schema configuration defining default presentation layout, media display roles, and browsing rules.
 _Avoid_: Preferences, Collection Config, App Settings
 
-## Image & Media Policy (URL-First, No Local Writes)
+## Image & Media Policy (No Downloading External URLs)
 
-- **URL-first priority**: External image URLs (`http://`, `https://`) are the primary media source and are stored verbatim in SQLite (`cover_path`, `icon`).
-- **Never download images from URLs to the local filesystem.**
-- **Never write or persist collection cover or icon files to local disk.**
-- **Client-side fallback only for local/clipboard binaries**: When a user supplies a local file or binary clipboard image without an external URL, encode/compress it client-side in memory as an inline `data:image/...` URI rather than writing any file to disk.
+- **Never download external image URLs (`http://`, `https://`) to the local filesystem.** External URLs are stored verbatim in SQLite (`cover_path`, `icon`).
+- **Local files & clipboard binary images are saved to the vault**: When a user uploads, drags & drops a local file, or pastes a binary image from the clipboard, persist the binary into the active vault's co-located `vault-storage/` directory (e.g., `vault-storage/collections/<uuid>.<ext>`) and store its vault-relative path in SQLite.
+
+## Storage Policy (Strict Zero Writes to `C:\` Drive)
+
+- **Never write any file to the `C:\` drive** — strictly forbidden to write to `C:\Users\<user>\AppData\Local`, `C:\Users\<user>\AppData\Roaming`, `%LOCALAPPDATA%`, `%APPDATA%`, or any other OS system-drive application directory.
+- **Portable executable-relative runtime files**: All application-level runtime files must be stored in the same directory as the running executable (`std::env::current_exe()` parent directory):
+  - Bootstrap settings: `<exe_dir>/vaultrs-settings.json`
+  - WebView2 user data/cache/localStorage: `<exe_dir>/webview-data/`
+  - Application logs: `<exe_dir>/logs/`
+- **Never use Tauri OS path resolvers** (`app.path().app_data_dir()`, `app_local_data_dir()`, `app_config_dir()`, `app_cache_dir()`, `app_log_dir()`) or `tauri_plugin_log`'s default `TargetKind::LogDir`.
+- **Explicit WebView2 data directory**: Windows in `tauri.conf.json` must use `"create": false` and be built programmatically via `WebviewWindowBuilder::from_config(...).data_directory(<exe_dir>/webview-data)` (with `WEBVIEW2_USER_DATA_FOLDER` also set before startup) so WebView2 never creates `EBWebView` under `AppData\Local`.
+- **Vault data co-location**: User vault data (`vaultrs.db` and `vault-storage/`) lives strictly inside the user-selected `vault_root_path`.

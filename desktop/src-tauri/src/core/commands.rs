@@ -44,10 +44,9 @@ fn build_recent_dtos(settings: &config::AppSettings) -> Vec<RecentVaultDto> {
 /// Retrieve current application settings and vault status.
 #[tauri::command]
 pub async fn get_app_settings(
-    app: AppHandle,
     vault: State<'_, AppVaultState>,
 ) -> Result<AppSettingsDto, AppError> {
-    let settings = config::load_app_settings(&app);
+    let settings = config::load_app_settings();
     let is_loaded = vault.is_loaded().await;
     let vault_root = vault.get_vault_root().await;
 
@@ -97,10 +96,10 @@ pub async fn set_vault_directory(
     // Initialize or open the vault in this directory (with clean teardown and dynamic asset scoping)
     vault.init_vault(&app, &vault_root).await?;
 
-    // Record into MRU and persist machine settings
-    let mut settings = config::load_app_settings(&app);
+    // Record into MRU and persist portable settings alongside the executable
+    let mut settings = config::load_app_settings();
     settings.record_vault_opened(&vault_root);
-    config::save_app_settings(&app, &settings)?;
+    config::save_app_settings(&settings)?;
 
     let canonical_str = vault_root.to_string_lossy().to_string();
     let db_path = config::get_db_path(&vault_root).to_string_lossy().to_string();
@@ -129,15 +128,14 @@ pub async fn validate_vault_directory(path: String) -> Result<VaultDirectoryStat
 /// Remove a vault from the recent vaults history.
 #[tauri::command]
 pub async fn remove_recent_vault(
-    app: AppHandle,
     vault: State<'_, AppVaultState>,
     path: String,
 ) -> Result<AppSettingsDto, AppError> {
-    let mut settings = config::load_app_settings(&app);
+    let mut settings = config::load_app_settings();
     settings.remove_recent_vault(&path);
-    config::save_app_settings(&app, &settings)?;
+    config::save_app_settings(&settings)?;
 
-    get_app_settings(app, vault).await
+    get_app_settings(vault).await
 }
 
 /// Get the absolute path to the active vault storage directory.

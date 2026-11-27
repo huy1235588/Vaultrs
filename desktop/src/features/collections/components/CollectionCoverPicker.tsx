@@ -31,12 +31,12 @@ import {
     resolveCollectionGradient,
 } from "../constants/collectionThemes";
 import {
-    encodeImageFileToDataUrl,
     extractImageFromDataTransfer,
     getCoverImageStyle,
     hasImageDragPayload,
     normalizeImageUrl,
     resolveMediaInputToSrc,
+    stageImageFile,
 } from "../utils/mediaDrop";
 
 export interface CollectionCoverPickerProps {
@@ -210,7 +210,7 @@ export function CollectionCoverPicker({
             const file = e.target.files?.[0];
             e.target.value = "";
             if (!file) return;
-            await applyCoverSource(() => encodeImageFileToDataUrl(file, 1280));
+            await applyCoverSource(async () => stageImageFile(file));
         },
         [applyCoverSource],
     );
@@ -224,7 +224,7 @@ export function CollectionCoverPicker({
         await applyCoverSource(async () => normalized);
     }, [applyCoverSource, reportErr, urlValue]);
 
-    // HTML5 Browser & File Drag & Drop (URL-first, zero disk writes)
+    // HTML5 Browser & File Drag & Drop (URLs stored verbatim; local files saved to vault-storage)
     const handleDragEnter = useCallback((e: React.DragEvent) => {
         if (!hasImageDragPayload(e.dataTransfer)) return;
         e.preventDefault();
@@ -263,9 +263,7 @@ export function CollectionCoverPicker({
                 );
                 return;
             }
-            await applyCoverSource(() =>
-                resolveMediaInputToSrc(extracted, { maxDimension: 1280 }),
-            );
+            await applyCoverSource(() => resolveMediaInputToSrc(extracted));
         },
         [applyCoverSource, reportErr],
     );
@@ -705,12 +703,12 @@ export function CollectionCoverPicker({
                     </div>
                 )}
 
-                {/* Processing Overlay (only for in-memory local file encoding) */}
+                {/* Processing Overlay (saving local/clipboard image to vault) */}
                 {busy && (
                     <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-2 bg-black/65 backdrop-blur-xs">
                         <Loader2 className="size-5 animate-spin text-primary" />
                         <span className="text-xs font-medium text-white/90">
-                            Preparing image...
+                            Saving image...
                         </span>
                     </div>
                 )}

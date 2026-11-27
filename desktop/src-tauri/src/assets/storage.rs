@@ -16,6 +16,7 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
+use crate::core::error::AppError;
 use crate::core::result::AppResult;
 
 /// Root directory name within app data.
@@ -23,6 +24,8 @@ const VAULT_STORAGE_DIR: &str = "vault-storage";
 const ORIGINALS_DIR: &str = "originals";
 const THUMBNAILS_DIR: &str = "thumbnails";
 const CACHE_DIR: &str = "cache";
+const COLLECTIONS_DIR: &str = "collections";
+const MAX_COLLECTION_MEDIA_BYTES: usize = 20 * 1024 * 1024;
 
 /// Manages file operations for the vault storage.
 #[derive(Clone)]
@@ -44,6 +47,7 @@ impl VaultStorage {
         std::fs::create_dir_all(self.originals_dir())?;
         std::fs::create_dir_all(self.thumbnails_dir())?;
         std::fs::create_dir_all(self.cache_dir())?;
+        std::fs::create_dir_all(self.collections_dir())?;
         Ok(())
     }
 
@@ -60,6 +64,11 @@ impl VaultStorage {
     /// Get the absolute path to the cache directory.
     fn cache_dir(&self) -> PathBuf {
         self.root.join(CACHE_DIR)
+    }
+
+    /// Get the absolute path to the collection media directory.
+    fn collections_dir(&self) -> PathBuf {
+        self.root.join(COLLECTIONS_DIR)
     }
 
     /// Copy a file into vault storage and return the relative path.
@@ -127,6 +136,38 @@ impl VaultStorage {
         let dest = self.root.join(&relative_path);
         std::fs::write(&dest, data)?;
         Ok((relative_path, dest))
+    }
+
+    /// Save a local file or clipboard binary image for a collection (cover/icon)
+    /// into `vault-storage/collections/` and return its vault-relative path.
+    pub fn save_collection_media(&self, data: &[u8], ext: &str) -> AppResult<String> {
+        if data.is_empty() {
+            return Err(AppError::Validation("Image file is empty".into()));
+        }
+        if data.len() > MAX_COLLECTION_MEDIA_BYTES {
+            return Err(AppError::Validation("Image exceeds 20 MB limit".into()));
+        }
+
+        self.ensure_dirs()?;
+
+        let sanitized_ext = match ext.trim().trim_start_matches('.').to_lowercase().as_str() {
+            "jpg" | "jpeg" => "jpg",
+            "png" => "png",
+            "webp" => "webp",
+            "gif" => "gif",
+            "svg" => "svg",
+            "bmp" => "bmp",
+            "avif" => "avif",
+            "ico" => "ico",
+            _ => "png",
+        };
+
+        let uuid = Uuid::new_v4();
+        let filename = format!("{uuid}.{sanitized_ext}");
+        let relative_path = format!("{COLLECTIONS_DIR}/{filename}");
+        let dest = self.root.join(&relative_path);
+        std::fs::write(&dest, data)?;
+        Ok(relative_path)
     }
 
     /// Resolve a relative path to an absolute path within the vault.

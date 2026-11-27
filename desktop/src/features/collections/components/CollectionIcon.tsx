@@ -51,9 +51,13 @@ export function CollectionIcon({
     );
     const coverUrl = coverUrlOverride ?? resolvedFromPath;
     const trimmedIcon = icon?.trim() ?? "";
+    const isImageIcon = Boolean(trimmedIcon && isImageUrlValue(trimmedIcon));
+    const resolvedIconUrl = useResolvedAssetUrl(
+        isImageIcon ? trimmedIcon : null,
+    );
 
-    // 1. Explicit custom Image Icon
-    if (trimmedIcon && isImageUrlValue(trimmedIcon)) {
+    // 1. Explicit custom Image Icon (external URL or vault-relative path)
+    if (isImageIcon && resolvedIconUrl) {
         const ix = Math.max(0, Math.min(100, iconPositionX ?? 50));
         const iy = Math.max(0, Math.min(100, iconPositionY ?? 50));
         return (
@@ -65,7 +69,7 @@ export function CollectionIcon({
                 )}
             >
                 <img
-                    src={trimmedIcon}
+                    src={resolvedIconUrl}
                     alt=""
                     draggable={false}
                     referrerPolicy="no-referrer"

@@ -39,3 +39,15 @@ export async function updateCollection(
 export async function deleteCollection(id: number): Promise<void> {
     return tauriInvoke<void>("delete_collection", { id });
 }
+
+/**
+ * Persist a local image file or clipboard binary image into the active vault's
+ * `vault-storage/collections/` directory and return its vault-relative path.
+ * External HTTP/HTTPS URLs are never downloaded through this command.
+ */
+export async function saveCollectionMedia(
+    bytes: number[],
+    extension: string,
+): Promise<string> {
+    return tauriInvoke<string>("save_collection_media", { bytes, extension });
+}

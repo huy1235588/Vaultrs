@@ -49,6 +49,7 @@ import { CollectionCoverPicker } from "./CollectionCoverPicker";
 import { CollectionIcon } from "./CollectionIcon";
 import { DeleteCollectionDialog } from "./DeleteCollectionDialog";
 import { IconPickerPopover } from "./IconPickerPopover";
+import { commitMediaValue, releaseStagedMedia } from "../utils/mediaDrop";
 import type { MediaSettings } from "../types";
 
 const ROLE_OPTIONS: { value: AssetRole; label: string; desc: string }[] = [
@@ -96,11 +97,37 @@ export function CollectionSettingsView() {
 
     const [mediaSaved, setMediaSaved] = useState(false);
     const mediaSavedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const stagedCoverRef = useRef<string | null>(null);
+    const stagedIconRef = useRef<string>("");
 
     const [deleteOpen, setDeleteOpen] = useState(false);
 
+    const handleCoverPathChange = useCallback((nextPath: string | null) => {
+        setCoverPath((prev) => {
+            if (prev && prev !== nextPath) {
+                releaseStagedMedia(prev);
+            }
+            stagedCoverRef.current = nextPath;
+            return nextPath;
+        });
+    }, []);
+
+    const handleIconChange = useCallback((nextIcon: string) => {
+        setIcon((prev) => {
+            if (prev && prev !== nextIcon) {
+                releaseStagedMedia(prev);
+            }
+            stagedIconRef.current = nextIcon;
+            return nextIcon;
+        });
+    }, []);
+
     useEffect(() => {
         if (selectedCollection) {
+            releaseStagedMedia(stagedCoverRef.current);
+            releaseStagedMedia(stagedIconRef.current);
+            stagedCoverRef.current = selectedCollection.cover_path ?? null;
+            stagedIconRef.current = selectedCollection.icon ?? "";
             setName(selectedCollection.name);
             setIcon(selectedCollection.icon ?? "");
             setDescription(selectedCollection.description ?? "");
@@ -119,6 +146,8 @@ export function CollectionSettingsView() {
     useEffect(() => {
         return () => {
             if (mediaSavedTimerRef.current) clearTimeout(mediaSavedTimerRef.current);
+            releaseStagedMedia(stagedCoverRef.current);
+            releaseStagedMedia(stagedIconRef.current);
         };
     }, []);
 
@@ -151,11 +180,23 @@ export function CollectionSettingsView() {
         setGeneralError(null);
 
         try {
+            // Persist any staged local/clipboard images to vault-storage only when saving
+            const committedCoverPath = await commitMediaValue(coverPath);
+            if (committedCoverPath !== coverPath) {
+                handleCoverPathChange(committedCoverPath);
+            }
+
+            const trimmedIcon = icon.trim();
+            const committedIcon = await commitMediaValue(trimmedIcon);
+            if ((committedIcon ?? "") !== trimmedIcon) {
+                handleIconChange(committedIcon ?? "");
+            }
+
             await editCollection(selectedCollection.id, {
                 name: name.trim(),
-                icon: icon.trim(),
+                icon: committedIcon ?? "",
                 description: description.trim(),
-                cover_path: coverPath ?? "",
+                cover_path: committedCoverPath ?? "",
                 cover_gradient: coverGradient,
                 cover_position_x: coverPositionX,
                 cover_position_y: coverPositionY,
@@ -292,7 +333,7 @@ export function CollectionSettingsView() {
                                     coverPositionY={coverPositionY}
                                     coverZoom={coverZoom}
                                     fallbackSeed={name.trim() || "Untitled"}
-                                    onCoverPathChange={setCoverPath}
+                                    onCoverPathChange={handleCoverPathChange}
                                     onCoverGradientChange={setCoverGradient}
                                     onCoverPositionXChange={setCoverPositionX}
                                     onCoverPositionYChange={setCoverPositionY}
@@ -308,7 +349,7 @@ export function CollectionSettingsView() {
                                 <div className="flex items-center gap-2 max-w-md">
                                     <IconPickerPopover
                                         icon={icon}
-                                        onIconChange={setIcon}
+                                        onIconChange={handleIconChange}
                                         coverPath={coverPath}
                                         coverPositionX={coverPositionX}
                                         coverPositionY={coverPositionY}

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { saveCollectionMedia } from "../api/collectionService";
 
 export type ExtractedMediaInput =
     | { kind: "file"; file: File }
@@ -6,10 +7,25 @@ export type ExtractedMediaInput =
 
 const HTTP_URL_RE = /^https?:\/\/[^\s"'<>]+$/i;
 const DATA_IMAGE_URI_RE = /^data:image\/[a-z0-9.+-]+;base64,[^\s"'<>]+$/i;
+const VAULT_MEDIA_PREFIXES = [
+    "collections/",
+    "originals/",
+    "thumbnails/",
+    "cache/",
+];
 
 /**
- * Returns true if the stored string represents an image URL or data URI
- * (as opposed to an emoji or short text icon).
+ * Returns true if the stored string is an external HTTP(S) image URL.
+ */
+export function isExternalImageUrl(value: string | null | undefined): boolean {
+    if (!value) return false;
+    const trimmed = value.trim();
+    return trimmed.startsWith("http://") || trimmed.startsWith("https://");
+}
+
+/**
+ * Returns true if the stored string represents an image URL, data URI,
+ * staged blob preview URL, or vault-relative image path (as opposed to an emoji).
  */
 export function isImageUrlValue(value: string | null | undefined): boolean {
     if (!value) return false;
@@ -17,7 +33,9 @@ export function isImageUrlValue(value: string | null | undefined): boolean {
     return (
         trimmed.startsWith("http://") ||
         trimmed.startsWith("https://") ||
-        trimmed.startsWith("data:image/")
+        trimmed.startsWith("data:image/") ||
+        trimmed.startsWith("blob:") ||
+        VAULT_MEDIA_PREFIXES.some((prefix) => trimmed.startsWith(prefix))
     );
 }
 
@@ -196,7 +214,7 @@ export function extractImageFromDataTransfer(
         return { kind: "url", url: dataUriFallback };
     }
 
-    // 6. Local File or clipboard image binary fallback (encoded in-memory, never saved to disk)
+    // 6. Local File or clipboard image binary (persisted into vault-storage/collections/)
     if (dt.items && dt.items.length > 0) {
         for (const item of Array.from(dt.items)) {
             if (item.kind === "file" && item.type.startsWith("image/")) {
@@ -222,99 +240,119 @@ export function extractImageFromDataTransfer(
     return null;
 }
 
-function readFileAsDataUrl(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-            if (typeof reader.result === "string") {
-                resolve(reader.result);
-            } else {
-                reject(new Error("Could not read image file"));
-            }
-        };
-        reader.onerror = () => reject(new Error("Could not read image file"));
-        reader.readAsDataURL(file);
-    });
-}
-
-function loadImageFromObjectUrl(url: string): Promise<HTMLImageElement> {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error("Unsupported or corrupt image file"));
-        img.src = url;
-    });
+function inferImageExtension(file: File): string {
+    const nameMatch = file.name.match(/\.([a-z0-9]+)$/i);
+    if (nameMatch?.[1]) {
+        return nameMatch[1].toLowerCase();
+    }
+    switch (file.type.toLowerCase()) {
+        case "image/jpeg":
+            return "jpg";
+        case "image/webp":
+            return "webp";
+        case "image/gif":
+            return "gif";
+        case "image/svg+xml":
+            return "svg";
+        case "image/bmp":
+            return "bmp";
+        case "image/avif":
+            return "avif";
+        case "image/x-icon":
+        case "image/vnd.microsoft.icon":
+            return "ico";
+        default:
+            return "png";
+    }
 }
 
 /**
- * Convert and compress a local File or clipboard image blob completely in memory
- * into an inline `data:image/...` URI. Writes zero files to disk.
+ * In-memory registry of staged local/clipboard image Files keyed by their
+ * temporary `blob:` preview URL. Files are NOT written to disk until
+ * `commitMediaValue()` is called upon form submission, preventing orphan
+ * files when the user cancels or replaces images before saving.
  */
-export async function encodeImageFileToDataUrl(
-    file: File,
-    maxDimension = 1280,
-    quality = 0.82,
-): Promise<string> {
+const stagedFilesByBlobUrl = new Map<string, File>();
+
+function validateImageFile(file: File): void {
     if (file.size === 0) {
         throw new Error("Image file is empty");
     }
     if (file.size > 20 * 1024 * 1024) {
         throw new Error("Image exceeds 20 MB limit");
     }
+}
 
-    // Preserve small SVGs and animated GIFs directly as data URIs
-    if (
-        (file.type === "image/svg+xml" || file.type === "image/gif") &&
-        file.size <= 2 * 1024 * 1024
-    ) {
-        return readFileAsDataUrl(file);
-    }
+/**
+ * Stage a local File or clipboard image binary in memory for preview without
+ * writing anything to disk. Returns a temporary `blob:` URL.
+ */
+export function stageImageFile(file: File): string {
+    validateImageFile(file);
+    const blobUrl = URL.createObjectURL(file);
+    stagedFilesByBlobUrl.set(blobUrl, file);
+    return blobUrl;
+}
 
-    const objectUrl = URL.createObjectURL(file);
-    try {
-        const img = await loadImageFromObjectUrl(objectUrl);
-        const srcW = img.naturalWidth || 1;
-        const srcH = img.naturalHeight || 1;
-        const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
-        const targetW = Math.max(1, Math.round(srcW * scale));
-        const targetH = Math.max(1, Math.round(srcH * scale));
-
-        const canvas = document.createElement("canvas");
-        canvas.width = targetW;
-        canvas.height = targetH;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-            return readFileAsDataUrl(file);
-        }
-
-        ctx.drawImage(img, 0, 0, targetW, targetH);
-
-        const webpDataUrl = canvas.toDataURL("image/webp", quality);
-        if (webpDataUrl.startsWith("data:image/webp")) {
-            return webpDataUrl;
-        }
-        return canvas.toDataURL("image/jpeg", quality);
-    } finally {
-        URL.revokeObjectURL(objectUrl);
+/**
+ * Release a staged `blob:` preview URL and free its in-memory File reference.
+ * Safe to call on any string (no-op for non-staged URLs/paths).
+ */
+export function releaseStagedMedia(value: string | null | undefined): void {
+    if (!value) return;
+    if (stagedFilesByBlobUrl.has(value)) {
+        stagedFilesByBlobUrl.delete(value);
+        URL.revokeObjectURL(value);
     }
 }
 
 /**
- * Resolve an extracted drop/paste input directly to a displayable image `src`
- * using URL-first priority and zero disk writes.
+ * Save a local File or clipboard image binary into the active vault's
+ * `vault-storage/collections/` directory and return its vault-relative path.
+ */
+export async function saveImageFileToVault(file: File): Promise<string> {
+    validateImageFile(file);
+    const buffer = await file.arrayBuffer();
+    const bytes = Array.from(new Uint8Array(buffer));
+    const extension = inferImageExtension(file);
+    return saveCollectionMedia(bytes, extension);
+}
+
+/**
+ * Persist a media value on form submission:
+ * - If `value` is a staged `blob:` URL, writes the backing File to
+ *   `vault-storage/collections/` and returns the vault-relative path.
+ * - Otherwise (external `http://`/`https://` URL, emoji, or existing vault path),
+ *   returns `value` verbatim without downloading or writing anything.
+ */
+export async function commitMediaValue(
+    value: string | null | undefined,
+): Promise<string | null> {
+    if (!value) return null;
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+
+    const stagedFile = stagedFilesByBlobUrl.get(trimmed);
+    if (stagedFile) {
+        return saveImageFileToVault(stagedFile);
+    }
+
+    return trimmed;
+}
+
+/**
+ * Resolve an extracted drop/paste input for live preview without writing to disk:
+ * - External URLs (`http://`, `https://`): returned verbatim (never downloaded).
+ * - Local files & clipboard binary images: staged in memory as a `blob:` URL
+ *   and persisted to `vault-storage/collections/` only when committed.
  */
 export async function resolveMediaInputToSrc(
     input: ExtractedMediaInput,
-    options?: { maxDimension?: number; quality?: number },
 ): Promise<string> {
     if (input.kind === "url") {
         return input.url;
     }
-    return encodeImageFileToDataUrl(
-        input.file,
-        options?.maxDimension ?? 1280,
-        options?.quality ?? 0.82,
-    );
+    return stageImageFile(input.file);
 }
 
 /**
