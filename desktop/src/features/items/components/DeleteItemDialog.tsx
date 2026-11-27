@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
+import { useCollections } from "@/core/context/CollectionContext";
 import {
     Dialog,
     DialogContent,
@@ -29,6 +30,7 @@ export function DeleteItemDialog({
     onOpenChange,
     onDeleted,
 }: DeleteItemDialogProps) {
+    const { loadCollections } = useCollections();
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +44,7 @@ export function DeleteItemDialog({
         setError(null);
         try {
             await itemService.deleteItem(itemId);
+            void loadCollections(true);
             onOpenChange(false);
             onDeleted?.();
         } catch (err) {

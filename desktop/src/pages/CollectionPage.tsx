@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import {
     Filter,
     MoreHorizontal,
-    Pencil,
     Search,
     Settings2,
     SlidersHorizontal,
@@ -165,7 +164,7 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
                                 Collection settings
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => setActiveSubView("fields")}>
-                                <Pencil className="size-4" />
+                                <SlidersHorizontal className="size-4" />
                                 Manage fields
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />

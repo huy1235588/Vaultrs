@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import { AlertCircle, Loader2, Plus } from "lucide-react";
+import { useCollections } from "@/core/context/CollectionContext";
 import {
     Dialog,
     DialogContent,
@@ -32,6 +33,7 @@ export function CreateItemDialog({
     onOpenChange,
     onCreated,
 }: CreateItemDialogProps) {
+    const { loadCollections } = useCollections();
     const [title, setTitle] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -55,6 +57,7 @@ export function CreateItemDialog({
                 collection_id: collectionId,
                 title: title.trim(),
             });
+            void loadCollections(true);
             reset();
             onOpenChange(false);
             onCreated?.(newItem);

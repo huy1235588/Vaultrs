@@ -1,19 +1,31 @@
 /**
- * Sidebar — Navigation sidebar showing the collection list and management controls.
+ * Sidebar — Primary navigation shell with brand/home navigation, collapsible layout,
+ * filterable collection list with live item counts & sub-views, and active vault switcher.
  */
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-    Plus,
-    MoreHorizontal,
-    Pencil,
-    Trash2,
+    Check,
+    ChevronsUpDown,
     Database,
-    Settings,
+    ExternalLink,
+    Folder,
+    FolderOpen,
+    HardDrive,
+    MoreHorizontal,
     PanelLeftClose,
     PanelLeftOpen,
+    Plus,
+    Search,
+    Settings,
+    Settings2,
+    SlidersHorizontal,
+    Trash2,
+    X,
 } from "lucide-react";
 import { useCollections } from "@/core/context/CollectionContext";
+import { useItem } from "@/core/context/ItemContext";
 import { useAppConfig } from "@/core/context/AppConfigContext";
+import { useLocalStorage } from "@/core/hooks/useLocalStorage";
 import {
     CreateCollectionDialog,
     DeleteCollectionDialog,
@@ -21,20 +33,28 @@ import {
 } from "@/features/collections";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import {
     Tooltip,
     TooltipContent,
-    TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
+    DropdownMenuLabel,
     DropdownMenuSeparator,
+    DropdownMenuShortcut,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+
+const isMac =
+    typeof navigator !== "undefined" &&
+    /Mac|iPod|iPhone|iPad/.test(navigator.platform);
+const modKey = isMac ? "⌘" : "Ctrl+";
 
 interface SidebarProps {
     /** Optional callback when collection settings is triggered externally. */
@@ -42,261 +62,879 @@ interface SidebarProps {
 }
 
 export function Sidebar(_props: SidebarProps) {
-    const { collections, selectedCollection, selectCollection, loading } =
-        useCollections();
-    const { setSettingsOpen } = useAppConfig();
+    const {
+        collections,
+        selectedCollection,
+        activeSubView,
+        selectCollection,
+        setActiveSubView,
+        loading,
+    } = useCollections();
+    const { selectedItem, clearItem } = useItem();
+    const {
+        vaultRootPath,
+        recentVaults,
+        chooseFolder,
+        selectVault,
+        revealInExplorer,
+        setSettingsOpen,
+    } = useAppConfig();
 
-    const [collapsed, setCollapsed] = useState(false);
+    const [collapsed, setCollapsed] = useLocalStorage(
+        "vaultrs:sidebar-collapsed",
+        false,
+    );
     const [createOpen, setCreateOpen] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Collection | null>(null);
+    const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+
+    const [filterOpen, setFilterOpen] = useState(false);
+    const [filterQuery, setFilterQuery] = useState("");
+    const filterInputRef = useRef<HTMLInputElement>(null);
+
+    // Global shortcut: Ctrl+\ / ⌘\ toggles sidebar collapse
+    useEffect(() => {
+        function handleKeyDown(e: KeyboardEvent) {
+            if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
+                e.preventDefault();
+                setCollapsed((prev) => !prev);
+            }
+        }
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [setCollapsed]);
+
+    // Auto-focus filter input when opened
+    useEffect(() => {
+        if (filterOpen && !collapsed) {
+            requestAnimationFrame(() => filterInputRef.current?.focus());
+        }
+    }, [filterOpen, collapsed]);
+
+    const activeVaultName = useMemo(() => {
+        if (!vaultRootPath) return "Vault";
+        const matched = recentVaults.find((v) => v.path === vaultRootPath);
+        if (matched?.display_name) return matched.display_name;
+        const segments = vaultRootPath.replace(/[\\/]+$/, "").split(/[\\/]/);
+        return segments[segments.length - 1] || "Vault";
+    }, [vaultRootPath, recentVaults]);
+
+    const switchableVaults = useMemo(
+        () =>
+            recentVaults.filter(
+                (v) => v.path !== vaultRootPath && v.is_reachable,
+            ),
+        [recentVaults, vaultRootPath],
+    );
+
+    const filteredCollections = useMemo(() => {
+        const q = filterQuery.trim().toLowerCase();
+        if (!q) return collections;
+        return collections.filter(
+            (c) =>
+                c.name.toLowerCase().includes(q) ||
+                c.slug.toLowerCase().includes(q),
+        );
+    }, [collections, filterQuery]);
+
+    const handleGoHome = useCallback(() => {
+        if (selectedItem) clearItem();
+        selectCollection(null);
+    }, [selectedItem, clearItem, selectCollection]);
+
+    const handleSelectCollection = useCallback(
+        (id: number, subView: "items" | "fields" | "settings" = "items") => {
+            if (selectedItem) clearItem();
+            selectCollection(id, subView);
+        },
+        [selectedItem, clearItem, selectCollection],
+    );
+
+    const handleToggleFilter = useCallback(() => {
+        setFilterOpen((prev) => {
+            if (prev) {
+                setFilterQuery("");
+            }
+            return !prev;
+        });
+    }, []);
+
+    const handleOpenAnotherVault = useCallback(async () => {
+        const chosen = await chooseFolder();
+        if (chosen && chosen !== vaultRootPath) {
+            await selectVault(chosen);
+        }
+    }, [chooseFolder, vaultRootPath, selectVault]);
+
+    const renderCollectionMenuItems = (
+        collection: Collection,
+        isActive: boolean,
+    ) => (
+        <>
+            <DropdownMenuLabel className="flex items-center gap-2 px-2 py-1.5 text-xs font-normal text-muted-foreground">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded bg-muted/60 text-xs leading-none">
+                    {collection.icon || "📁"}
+                </span>
+                <span className="truncate font-semibold text-foreground">
+                    {collection.name}
+                </span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator className="my-1 bg-border/60" />
+            <DropdownMenuItem
+                onClick={() => handleSelectCollection(collection.id, "settings")}
+            >
+                <Settings2 className="size-3.5" />
+                <span>Collection settings</span>
+                {isActive && activeSubView === "settings" && (
+                    <span className="ml-auto size-1.5 rounded-full bg-primary" />
+                )}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+                onClick={() => handleSelectCollection(collection.id, "fields")}
+            >
+                <SlidersHorizontal className="size-3.5" />
+                <span>Manage fields</span>
+                {isActive && activeSubView === "fields" && (
+                    <span className="ml-auto size-1.5 rounded-full bg-primary" />
+                )}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className="my-1 bg-border/60" />
+            <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setDeleteTarget(collection)}
+            >
+                <Trash2 className="size-3.5" />
+                <span>Delete collection</span>
+            </DropdownMenuItem>
+        </>
+    );
+
+    const renderVaultMenuContent = () => (
+        <DropdownMenuContent
+            side={collapsed ? "right" : "top"}
+            align={collapsed ? "end" : "start"}
+            sideOffset={8}
+            className="w-60 rounded-xl border-border/70 bg-popover/95 p-1.5 shadow-xl shadow-black/40 backdrop-blur-md"
+        >
+            <DropdownMenuLabel className="px-2 py-1.5">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-foreground">
+                        {activeVaultName}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
+                        <Check className="size-2.5" />
+                        Active
+                    </span>
+                </div>
+                {vaultRootPath && (
+                    <p className="mt-0.5 truncate font-mono text-[10px] font-normal text-muted-foreground">
+                        {vaultRootPath}
+                    </p>
+                )}
+            </DropdownMenuLabel>
+
+            {switchableVaults.length > 0 && (
+                <>
+                    <DropdownMenuSeparator className="my-1 bg-border/60" />
+                    <DropdownMenuGroup>
+                        <DropdownMenuLabel className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                            Switch Vault
+                        </DropdownMenuLabel>
+                        {switchableVaults.slice(0, 5).map((vault) => (
+                            <DropdownMenuItem
+                                key={vault.path}
+                                onClick={() => selectVault(vault.path)}
+                            >
+                                <Folder className="size-3.5" />
+                                <span className="truncate">
+                                    {vault.display_name}
+                                </span>
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuGroup>
+                </>
+            )}
+
+            <DropdownMenuSeparator className="my-1 bg-border/60" />
+            <DropdownMenuItem onClick={handleOpenAnotherVault}>
+                <FolderOpen className="size-3.5" />
+                <span>Open another vault...</span>
+            </DropdownMenuItem>
+            {vaultRootPath && (
+                <DropdownMenuItem onClick={revealInExplorer}>
+                    <ExternalLink className="size-3.5" />
+                    <span>Reveal in Explorer</span>
+                </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator className="my-1 bg-border/60" />
+            <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+                <Settings className="size-3.5" />
+                <span>App Settings</span>
+                <DropdownMenuShortcut>{modKey},</DropdownMenuShortcut>
+            </DropdownMenuItem>
+        </DropdownMenuContent>
+    );
 
     return (
-        <TooltipProvider delayDuration={300}>
-            <aside
+        <aside
+            aria-label="Primary Sidebar"
+            className={cn(
+                "relative flex shrink-0 select-none flex-col overflow-hidden border-r border-border/60 bg-card/95 transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                collapsed ? "w-[60px]" : "w-64",
+            )}
+        >
+            {/* Subtle top ambient accent + noise texture */}
+            <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-[radial-gradient(ellipse_at_top_left,oklch(0.646_0.222_41.116/0.06),transparent_70%)]"
+            />
+            <div
+                aria-hidden
+                className="noise-overlay pointer-events-none absolute inset-0"
+            />
+
+            {/* ═══ Top Header: Brand / Home + Collapse Toggle ═══ */}
+            <div
+                data-tauri-drag-region
                 className={cn(
-                    "relative flex flex-col overflow-hidden border-r border-border bg-gradient-to-b from-card via-card to-card/80 transition-[width] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]",
-                    collapsed ? "w-16" : "w-64",
+                    "relative z-10 flex h-14 shrink-0 items-center border-b border-border/60",
+                    collapsed ? "justify-center px-2" : "justify-between pl-4 pr-2.5",
                 )}
             >
-                <div className="noise-overlay pointer-events-none absolute inset-0" aria-hidden />
-
-                <div
-                    data-tauri-drag-region
-                    className="relative z-10 flex h-14 shrink-0 select-none items-center gap-2 border-b border-border/60 px-4"
-                >
-                    <img
-                        className={cn(
-                            "shrink-0 transition-all duration-300",
-                            collapsed ? "h-7" : "h-8",
-                        )}
-                        src={collapsed ? "/logo-2.png" : "/logo-1.png"}
-                        alt="Vaultrs"
-                        loading="eager"
-                    />
-                </div>
-
-                <ScrollArea className="relative z-10 flex-1">
-                    <nav className="flex flex-col gap-2 p-3">
-                        <div
-                            className={cn(
-                                "flex items-center px-2",
-                                collapsed ? "justify-center" : "justify-between",
-                            )}
+                {collapsed ? (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <button
+                                type="button"
+                                onClick={() => setCollapsed(false)}
+                                aria-label="Expand sidebar"
+                                className="group/expand relative flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                            >
+                                <img
+                                    src="/logo-2.png"
+                                    alt="Vaultrs"
+                                    loading="eager"
+                                    className="size-6 object-contain transition-all duration-150 group-hover/expand:scale-90 group-hover/expand:opacity-0 group-focus-visible/expand:opacity-0"
+                                />
+                                <PanelLeftOpen className="absolute size-4 text-foreground opacity-0 transition-all duration-150 group-hover/expand:opacity-100 group-focus-visible/expand:opacity-100" />
+                            </button>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" sideOffset={8}>
+                            <span>Expand sidebar</span>
+                            <kbd className="ml-1.5 font-mono text-[10px] opacity-65">
+                                {modKey}\
+                            </kbd>
+                        </TooltipContent>
+                    </Tooltip>
+                ) : (
+                    <>
+                        <button
+                            type="button"
+                            onClick={handleGoHome}
+                            aria-label="Go to Vaultrs Home"
+                            className="group/brand flex cursor-pointer items-center rounded-md py-1 pr-2 transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                         >
-                            {!collapsed && (
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                                    Collections
-                                </p>
-                            )}
+                            <img
+                                src="/logo-1.png"
+                                alt="Vaultrs"
+                                loading="eager"
+                                className="h-7 w-auto shrink-0 object-contain transition-transform duration-200 group-hover/brand:scale-[1.02]"
+                            />
+                        </button>
+
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label="Collapse sidebar"
+                                    onClick={() => setCollapsed(true)}
+                                    className="size-7 rounded-md text-muted-foreground/70 hover:bg-accent/70 hover:text-foreground"
+                                >
+                                    <PanelLeftClose className="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="right" sideOffset={8}>
+                                <span>Collapse sidebar</span>
+                                <kbd className="ml-1.5 font-mono text-[10px] opacity-65">
+                                    {modKey}\
+                                </kbd>
+                            </TooltipContent>
+                        </Tooltip>
+                    </>
+                )}
+            </div>
+
+            {/* ═══ Scrollable Collections Navigation ═══ */}
+            <ScrollArea className="relative z-10 flex-1">
+                <nav
+                    aria-label="Collections"
+                    className={cn(
+                        "flex flex-col gap-1.5",
+                        collapsed ? "px-2 py-3" : "px-3 py-3",
+                    )}
+                >
+                    {/* Section Header & Actions */}
+                    {collapsed ? (
+                        <div className="flex flex-col items-center gap-2 pb-1">
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <Button
                                         variant="ghost"
-                                        size="icon-xs"
+                                        size="icon-sm"
                                         aria-label="New collection"
                                         onClick={() => setCreateOpen(true)}
-                                        className="text-muted-foreground hover:text-primary transition-colors"
+                                        className="size-9 rounded-lg border border-dashed border-border/70 text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
                                     >
-                                        <Plus className="size-3.5" />
+                                        <Plus className="size-4" />
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent side="right">New collection</TooltipContent>
+                                <TooltipContent side="right" sideOffset={8}>
+                                    New collection
+                                </TooltipContent>
                             </Tooltip>
+                            {collections.length > 0 && (
+                                <Separator className="w-6 bg-border/50" />
+                            )}
                         </div>
-
-                        <div className="space-y-0.5">
-                            {loading ? (
-                                <div className="space-y-1.5 px-2">
-                                    {[1, 2, 3].map((i) => (
-                                        <div key={i} className="h-9 w-full rounded-md bg-muted/30 animate-shimmer" />
-                                    ))}
+                    ) : (
+                        <div className="space-y-1.5">
+                            <div className="flex items-center justify-between pl-1.5 pr-0.5">
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/75">
+                                        Collections
+                                    </span>
+                                    {!loading && collections.length > 0 && (
+                                        <span className="rounded-full bg-muted/60 px-1.5 py-0.2 text-[10px] font-medium tabular-nums text-muted-foreground">
+                                            {collections.length}
+                                        </span>
+                                    )}
                                 </div>
-                            ) : collections.length === 0 ? (
-                                collapsed ? (
+
+                                <div className="flex items-center gap-0.5">
+                                    {collections.length >= 2 && (
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-xs"
+                                                    aria-label="Filter collections"
+                                                    aria-expanded={filterOpen}
+                                                    onClick={handleToggleFilter}
+                                                    className={cn(
+                                                        "size-6 rounded-md text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground",
+                                                        (filterOpen || filterQuery) &&
+                                                            "bg-accent/80 text-foreground",
+                                                    )}
+                                                >
+                                                    <Search className="size-3.5" />
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent side="top" sideOffset={6}>
+                                                Filter collections
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    )}
+
                                     <Tooltip>
                                         <TooltipTrigger asChild>
-                                            <button
-                                                type="button"
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                aria-label="New collection"
                                                 onClick={() => setCreateOpen(true)}
-                                                aria-label="Create your first collection"
-                                                className="mx-auto flex size-9 items-center justify-center rounded-md border border-dashed border-border text-muted-foreground transition-all duration-200 hover:border-primary/50 hover:text-foreground hover:scale-105"
+                                                className="size-6 rounded-md text-muted-foreground transition-colors hover:bg-primary/15 hover:text-primary"
                                             >
-                                                <Database className="size-4 opacity-50" />
-                                            </button>
+                                                <Plus className="size-3.5" />
+                                            </Button>
                                         </TooltipTrigger>
-                                        <TooltipContent side="right">
-                                            Create your first collection
+                                        <TooltipContent side="right" sideOffset={8}>
+                                            New collection
                                         </TooltipContent>
                                     </Tooltip>
-                                ) : (
+                                </div>
+                            </div>
+
+                            {/* Inline Collection Filter */}
+                            {filterOpen && (
+                                <div className="animate-fade-in-down relative px-0.5 pb-0.5">
+                                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3 -translate-y-1/2 text-muted-foreground" />
+                                    <input
+                                        ref={filterInputRef}
+                                        type="text"
+                                        value={filterQuery}
+                                        onChange={(e) => setFilterQuery(e.target.value)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === "Escape") {
+                                                setFilterQuery("");
+                                                setFilterOpen(false);
+                                            }
+                                        }}
+                                        placeholder="Filter collections..."
+                                        className="h-7 w-full rounded-lg border border-border/60 bg-background/60 pr-6 pl-7 text-xs text-foreground placeholder:text-muted-foreground/70 outline-none transition-colors focus:border-primary/50 focus:bg-background"
+                                    />
                                     <button
                                         type="button"
-                                        onClick={() => setCreateOpen(true)}
-                                        className="group flex w-full items-center gap-2 rounded-lg border border-dashed border-border/60 px-3 py-4 text-sm text-muted-foreground transition-all duration-200 hover:border-primary/40 hover:bg-primary/5 hover:text-foreground"
+                                        aria-label="Clear collection filter"
+                                        onClick={() => {
+                                            if (filterQuery) {
+                                                setFilterQuery("");
+                                                filterInputRef.current?.focus();
+                                            } else {
+                                                setFilterOpen(false);
+                                            }
+                                        }}
+                                        className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
                                     >
-                                        <Database className="size-4 opacity-50 transition-transform duration-200 group-hover:scale-110" />
-                                        <span>Create your first collection</span>
+                                        <X className="size-3" />
                                     </button>
-                                )
-                            ) : (
-                                collections.map((collection) => {
-                                    const isActive = selectedCollection?.id === collection.id;
+                                </div>
+                            )}
+                        </div>
+                    )}
 
-                                    const row = (
-                                        <div className="group relative">
+                    {/* Collection Rows */}
+                    <div className="space-y-0.5">
+                        {loading ? (
+                            <div className="space-y-1.5 pt-1">
+                                {[1, 2, 3].map((i) => (
+                                    <div
+                                        key={i}
+                                        className={cn(
+                                            "h-9 rounded-lg bg-muted/30 animate-shimmer",
+                                            collapsed ? "mx-auto w-9" : "w-full",
+                                        )}
+                                    />
+                                ))}
+                            </div>
+                        ) : collections.length === 0 ? (
+                            collapsed ? (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            onClick={() => setCreateOpen(true)}
+                                            aria-label="Create your first collection"
+                                            className="mx-auto flex size-9 cursor-pointer items-center justify-center rounded-lg bg-muted/30 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                                        >
+                                            <Database className="size-4 opacity-60" />
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="right" sideOffset={8}>
+                                        Create your first collection
+                                    </TooltipContent>
+                                </Tooltip>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setCreateOpen(true)}
+                                    className="group mt-1 flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-dashed border-border/60 bg-muted/15 px-3 py-5 text-center transition-all duration-200 hover:border-primary/40 hover:bg-primary/5"
+                                >
+                                    <span className="flex size-8 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground transition-colors group-hover:bg-primary/15 group-hover:text-primary">
+                                        <Database className="size-4" />
+                                    </span>
+                                    <span className="text-xs font-medium text-foreground">
+                                        Create first collection
+                                    </span>
+                                    <span className="text-[11px] text-muted-foreground">
+                                        Organize films, books, or notes
+                                    </span>
+                                </button>
+                            )
+                        ) : filteredCollections.length === 0 ? (
+                            !collapsed && (
+                                <div className="px-2 py-6 text-center">
+                                    <p className="text-xs text-muted-foreground">
+                                        No collections match &ldquo;{filterQuery}&rdquo;
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setFilterQuery("")}
+                                        className="mt-1.5 cursor-pointer text-xs font-medium text-primary hover:underline"
+                                    >
+                                        Clear filter
+                                    </button>
+                                </div>
+                            )
+                        ) : (
+                            filteredCollections.map((collection) => {
+                                const isActive =
+                                    selectedCollection?.id === collection.id;
+                                const isMenuOpen = openMenuId === collection.id;
+                                const itemCount = collection.item_count ?? 0;
+                                const showSubTree =
+                                    isActive &&
+                                    !collapsed &&
+                                    (activeSubView === "fields" ||
+                                        activeSubView === "settings");
+
+                                if (collapsed) {
+                                    return (
+                                        <div
+                                            key={collection.id}
+                                            className="relative flex justify-center"
+                                            onContextMenu={(e) => {
+                                                e.preventDefault();
+                                                setOpenMenuId(collection.id);
+                                            }}
+                                        >
                                             <span
+                                                aria-hidden
                                                 className={cn(
-                                                    "absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary transition-all duration-300",
+                                                    "pointer-events-none absolute top-1/2 -left-1 h-4 w-[3px] -translate-y-1/2 rounded-full bg-primary transition-all duration-200",
                                                     isActive
-                                                        ? "opacity-100 shadow-[0_0_8px_oklch(0.646_0.222_41.116/0.4)]"
-                                                        : "opacity-0 scale-y-0",
+                                                        ? "scale-y-100 opacity-100"
+                                                        : "scale-y-0 opacity-0",
                                                 )}
                                             />
+
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            handleSelectCollection(
+                                                                collection.id,
+                                                            )
+                                                        }
+                                                        aria-current={
+                                                            isActive
+                                                                ? "page"
+                                                                : undefined
+                                                        }
+                                                        className={cn(
+                                                            "flex size-9 cursor-pointer items-center justify-center rounded-lg text-base leading-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                                                            isActive
+                                                                ? "bg-primary/15 ring-1 ring-primary/30 ring-inset shadow-2xs"
+                                                                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                                                        )}
+                                                    >
+                                                        {collection.icon || "📁"}
+                                                    </button>
+                                                </TooltipTrigger>
+                                                <TooltipContent
+                                                    side="right"
+                                                    sideOffset={8}
+                                                >
+                                                    <span className="font-medium">
+                                                        {collection.name}
+                                                    </span>
+                                                    <span className="ml-1.5 tabular-nums opacity-65">
+                                                        ({itemCount})
+                                                    </span>
+                                                </TooltipContent>
+                                            </Tooltip>
+
+                                            <DropdownMenu
+                                                open={isMenuOpen}
+                                                onOpenChange={(o) =>
+                                                    setOpenMenuId(
+                                                        o ? collection.id : null,
+                                                    )
+                                                }
+                                            >
+                                                <DropdownMenuTrigger asChild>
+                                                    <span
+                                                        aria-hidden
+                                                        className="pointer-events-none absolute inset-0"
+                                                    />
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent
+                                                    side="right"
+                                                    align="start"
+                                                    sideOffset={8}
+                                                    className="w-48 rounded-xl border-border/70 bg-popover/95 p-1.5 shadow-xl shadow-black/40 backdrop-blur-md"
+                                                >
+                                                    {renderCollectionMenuItems(
+                                                        collection,
+                                                        isActive,
+                                                    )}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </div>
+                                    );
+                                }
+
+                                return (
+                                    <div key={collection.id}>
+                                        <div
+                                            className="group/row relative flex items-center"
+                                            onContextMenu={(e) => {
+                                                e.preventDefault();
+                                                setOpenMenuId(collection.id);
+                                            }}
+                                        >
+                                            {/* Outer left active pill — cleanly separated from row border-radius */}
+                                            <span
+                                                aria-hidden
+                                                className={cn(
+                                                    "pointer-events-none absolute top-1/2 -left-1.5 h-4 w-[3px] -translate-y-1/2 rounded-full bg-primary transition-all duration-200",
+                                                    isActive
+                                                        ? "scale-y-100 opacity-100 shadow-[0_0_8px_oklch(0.646_0.222_41.116/0.5)]"
+                                                        : "scale-y-0 opacity-0",
+                                                )}
+                                            />
+
                                             <button
                                                 type="button"
-                                                onClick={() => selectCollection(collection.id)}
+                                                onClick={() =>
+                                                    handleSelectCollection(
+                                                        collection.id,
+                                                    )
+                                                }
+                                                aria-current={
+                                                    isActive ? "page" : undefined
+                                                }
                                                 className={cn(
-                                                    "flex w-full items-center gap-2.5 rounded-lg py-2 text-sm font-medium transition-all duration-200",
-                                                    collapsed ? "justify-center px-0" : "px-3",
+                                                    "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg pr-8 pl-2 text-left text-[13.5px] transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                                                     isActive
-                                                        ? "bg-primary/10 text-primary shadow-sm"
-                                                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                                                        ? "bg-gradient-to-r from-primary/[0.15] via-primary/[0.07] to-transparent font-medium text-foreground ring-1 ring-primary/25 ring-inset shadow-2xs"
+                                                        : cn(
+                                                              "font-normal text-muted-foreground hover:bg-accent/55 hover:text-foreground",
+                                                              isMenuOpen &&
+                                                                  "bg-accent/55 text-foreground",
+                                                          ),
                                                 )}
                                             >
                                                 <span
                                                     className={cn(
-                                                        "shrink-0 text-base leading-none transition-transform duration-200",
-                                                        isActive && "scale-110",
+                                                        "flex size-6 shrink-0 items-center justify-center rounded-md text-sm leading-none transition-colors duration-150",
+                                                        isActive
+                                                            ? "bg-background/80 ring-1 ring-primary/25 shadow-2xs"
+                                                            : "bg-muted/45 group-hover/row:bg-muted/80",
                                                     )}
                                                 >
                                                     {collection.icon || "📁"}
                                                 </span>
-                                                {!collapsed && (
-                                                    <span className="truncate">{collection.name}</span>
-                                                )}
+                                                <span className="min-w-0 flex-1 truncate">
+                                                    {collection.name}
+                                                </span>
                                             </button>
 
-                                            {!collapsed && (
-                                                <DropdownMenu>
+                                            {/* Right slot: live item count at rest, morphs to ••• trigger on hover/open */}
+                                            <div className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center">
+                                                <span
+                                                    aria-hidden
+                                                    className={cn(
+                                                        "pointer-events-none text-[11px] tabular-nums transition-opacity duration-150 group-hover/row:opacity-0 group-focus-within/row:opacity-0",
+                                                        isActive
+                                                            ? "font-medium text-primary/90"
+                                                            : "text-muted-foreground/55",
+                                                        isMenuOpen && "opacity-0",
+                                                    )}
+                                                >
+                                                    {itemCount}
+                                                </span>
+
+                                                <DropdownMenu
+                                                    open={isMenuOpen}
+                                                    onOpenChange={(o) =>
+                                                        setOpenMenuId(
+                                                            o
+                                                                ? collection.id
+                                                                : null,
+                                                        )
+                                                    }
+                                                >
                                                     <DropdownMenuTrigger asChild>
                                                         <Button
                                                             variant="ghost"
                                                             size="icon-xs"
-                                                            aria-label={`More actions for ${collection.name}`}
-                                                            className="absolute top-1/2 right-1.5 -translate-y-1/2 opacity-0 transition-all duration-150 group-hover:opacity-100 data-[state=open]:opacity-100"
-                                                            onClick={(e) => e.stopPropagation()}
+                                                            aria-label={`Actions for ${collection.name}`}
+                                                            onClick={(e) =>
+                                                                e.stopPropagation()
+                                                            }
+                                                            className="absolute inset-0 size-6 rounded-md text-muted-foreground opacity-0 transition-opacity duration-150 hover:bg-background/80 hover:text-foreground group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:bg-background/80 data-[state=open]:text-foreground data-[state=open]:opacity-100"
                                                         >
                                                             <MoreHorizontal className="size-3.5" />
                                                         </Button>
                                                     </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end" className="w-44">
-                                                        <DropdownMenuItem
-                                                            onClick={() => {
-                                                                selectCollection(collection.id, "settings");
-                                                            }}
-                                                        >
-                                                            <Settings className="size-3.5" />
-                                                            Collection settings
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem
-                                                            onClick={() => {
-                                                                selectCollection(collection.id, "fields");
-                                                            }}
-                                                        >
-                                                            <Pencil className="size-3.5" />
-                                                            Manage fields
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                                                            onClick={() => setDeleteTarget(collection)}
-                                                        >
-                                                            <Trash2 className="size-3.5" />
-                                                            Delete
-                                                        </DropdownMenuItem>
+                                                    <DropdownMenuContent
+                                                        side="bottom"
+                                                        align="end"
+                                                        sideOffset={6}
+                                                        className="w-48 rounded-xl border-border/70 bg-popover/95 p-1.5 shadow-xl shadow-black/40 backdrop-blur-md"
+                                                    >
+                                                        {renderCollectionMenuItems(
+                                                            collection,
+                                                            isActive,
+                                                        )}
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
-                                            )}
+                                            </div>
                                         </div>
-                                    );
 
-                                    return collapsed ? (
-                                        <Tooltip key={collection.id}>
-                                            <TooltipTrigger asChild>{row}</TooltipTrigger>
-                                            <TooltipContent side="right">
-                                                {collection.name}
-                                            </TooltipContent>
-                                        </Tooltip>
-                                    ) : (
-                                        <div key={collection.id}>{row}</div>
-                                    );
-                                })
-                            )}
-                        </div>
-                    </nav>
-                </ScrollArea>
+                                        {/* Contextual sub-navigation when configuring fields or settings */}
+                                        {showSubTree && (
+                                            <div className="animate-fade-in-down mt-0.5 ml-5 flex flex-col gap-0.5 border-l border-border/60 py-0.5 pl-2.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (selectedItem)
+                                                            clearItem();
+                                                        setActiveSubView(
+                                                            "settings",
+                                                        );
+                                                    }}
+                                                    className={cn(
+                                                        "flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-xs transition-colors",
+                                                        activeSubView ===
+                                                            "settings"
+                                                            ? "bg-accent/70 font-medium text-foreground"
+                                                            : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+                                                    )}
+                                                >
+                                                    <Settings2 className="size-3 shrink-0 text-primary/80" />
+                                                    <span className="truncate">
+                                                        Collection settings
+                                                    </span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (selectedItem)
+                                                            clearItem();
+                                                        setActiveSubView(
+                                                            "fields",
+                                                        );
+                                                    }}
+                                                    className={cn(
+                                                        "flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-xs transition-colors",
+                                                        activeSubView ===
+                                                            "fields"
+                                                            ? "bg-accent/70 font-medium text-foreground"
+                                                            : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+                                                    )}
+                                                >
+                                                    <SlidersHorizontal className="size-3 shrink-0 text-primary/80" />
+                                                    <span className="truncate">
+                                                        Manage fields
+                                                    </span>
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })
+                        )}
+                    </div>
+                </nav>
+            </ScrollArea>
 
-                <div className="relative z-10 shrink-0 border-t border-border/60 p-2 flex flex-col gap-1">
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label="Global App Settings"
-                                className={cn(
-                                    "w-full text-muted-foreground hover:text-foreground transition-colors",
-                                    collapsed ? "justify-center" : "justify-start px-2 gap-2 text-xs",
-                                )}
-                                onClick={() => setSettingsOpen(true)}
-                            >
-                                <Settings className="size-4 shrink-0" />
-                                {!collapsed && <span>App Settings</span>}
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="right">
-                            App Settings (⌘,)
-                        </TooltipContent>
-                    </Tooltip>
-
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                                className={cn(
-                                    "w-full text-muted-foreground hover:text-foreground transition-colors",
-                                    collapsed ? "justify-center" : "justify-start px-2 gap-2 text-xs",
-                                )}
-                                onClick={() => setCollapsed((c) => !c)}
-                            >
-                                {collapsed ? (
-                                    <PanelLeftOpen className="size-4" />
-                                ) : (
-                                    <>
-                                        <PanelLeftClose className="size-4" />
-                                        <span>Collapse</span>
-                                    </>
-                                )}
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="right">
-                            {collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                        </TooltipContent>
-                    </Tooltip>
-                </div>
-
-                <CreateCollectionDialog open={createOpen} onOpenChange={setCreateOpen} />
-
-                {deleteTarget && (
-                    <DeleteCollectionDialog
-                        collection={deleteTarget}
-                        open={!!deleteTarget}
-                        onOpenChange={(open) => !open && setDeleteTarget(null)}
-                    />
+            {/* ═══ Footer: Active Vault Switcher + App Settings ═══ */}
+            <div
+                className={cn(
+                    "relative z-10 shrink-0 border-t border-border/60",
+                    collapsed
+                        ? "flex flex-col items-center gap-1 p-2"
+                        : "flex items-center gap-1.5 p-2.5",
                 )}
-            </aside>
-        </TooltipProvider>
+            >
+                {collapsed ? (
+                    <>
+                        <DropdownMenu>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            aria-label={`Active vault: ${activeVaultName}`}
+                                            className="size-9 rounded-lg text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                                        >
+                                            <HardDrive className="size-4 text-primary/90" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                </TooltipTrigger>
+                                <TooltipContent side="right" sideOffset={8}>
+                                    Vault: {activeVaultName}
+                                </TooltipContent>
+                            </Tooltip>
+                            {renderVaultMenuContent()}
+                        </DropdownMenu>
+
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="App Settings"
+                                    onClick={() => setSettingsOpen(true)}
+                                    className="size-9 rounded-lg text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                                >
+                                    <Settings className="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="right" sideOffset={8}>
+                                <span>App Settings</span>
+                                <kbd className="ml-1.5 font-mono text-[10px] opacity-65">
+                                    {modKey},
+                                </kbd>
+                            </TooltipContent>
+                        </Tooltip>
+                    </>
+                ) : (
+                    <>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    type="button"
+                                    aria-label={`Switch vault (Current: ${activeVaultName})`}
+                                    className="flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-accent/60"
+                                >
+                                    <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/12 text-primary ring-1 ring-primary/20">
+                                        <HardDrive className="size-3.5" />
+                                    </span>
+                                    <div className="min-w-0 flex-1 leading-tight">
+                                        <div className="truncate text-xs font-medium text-foreground">
+                                            {activeVaultName}
+                                        </div>
+                                        <div className="truncate text-[10px] text-muted-foreground/70">
+                                            Active vault
+                                        </div>
+                                    </div>
+                                    <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground/60" />
+                                </button>
+                            </DropdownMenuTrigger>
+                            {renderVaultMenuContent()}
+                        </DropdownMenu>
+
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="App Settings"
+                                    onClick={() => setSettingsOpen(true)}
+                                    className="size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                                >
+                                    <Settings className="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" sideOffset={6}>
+                                <span>App Settings</span>
+                                <kbd className="ml-1.5 font-mono text-[10px] opacity-65">
+                                    {modKey},
+                                </kbd>
+                            </TooltipContent>
+                        </Tooltip>
+                    </>
+                )}
+            </div>
+
+            <CreateCollectionDialog
+                open={createOpen}
+                onOpenChange={setCreateOpen}
+            />
+
+            {deleteTarget && (
+                <DeleteCollectionDialog
+                    collection={deleteTarget}
+                    open={!!deleteTarget}
+                    onOpenChange={(open) => !open && setDeleteTarget(null)}
+                />
+            )}
+        </aside>
     );
 }
 

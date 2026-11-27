@@ -50,6 +50,14 @@ impl ActiveModelBehavior for ActiveModel {}
 
 // --- DTOs ---
 
+/// Enriched collection DTO returned to the frontend with item count.
+#[derive(Clone, Debug, Serialize)]
+pub struct CollectionDto {
+    #[serde(flatten)]
+    pub collection: Model,
+    pub item_count: i64,
+}
+
 /// DTO for creating a new collection.
 #[derive(Debug, Deserialize)]
 pub struct CreateCollectionDto {

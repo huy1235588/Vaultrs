@@ -2,7 +2,7 @@
 
 use tauri::State;
 
-use super::models::{CreateCollectionDto, Model, UpdateCollectionDto};
+use super::models::{CollectionDto, CreateCollectionDto, UpdateCollectionDto};
 use super::service::CollectionService;
 use crate::core::error::AppError;
 use crate::core::state::AppVaultState;
@@ -11,7 +11,7 @@ use crate::core::state::AppVaultState;
 #[tauri::command]
 pub async fn get_collections(
     vault: State<'_, AppVaultState>,
-) -> Result<Vec<Model>, AppError> {
+) -> Result<Vec<CollectionDto>, AppError> {
     let db = vault.get_db().await?;
     CollectionService::get_all(&db).await
 }
@@ -21,7 +21,7 @@ pub async fn get_collections(
 pub async fn get_collection(
     vault: State<'_, AppVaultState>,
     id: i32,
-) -> Result<Model, AppError> {
+) -> Result<CollectionDto, AppError> {
     let db = vault.get_db().await?;
     CollectionService::get_by_id(&db, id).await
 }
@@ -31,7 +31,7 @@ pub async fn get_collection(
 pub async fn create_collection(
     vault: State<'_, AppVaultState>,
     dto: CreateCollectionDto,
-) -> Result<Model, AppError> {
+) -> Result<CollectionDto, AppError> {
     let db = vault.get_db().await?;
     CollectionService::create(&db, dto).await
 }
@@ -42,7 +42,7 @@ pub async fn update_collection(
     vault: State<'_, AppVaultState>,
     id: i32,
     dto: UpdateCollectionDto,
-) -> Result<Model, AppError> {
+) -> Result<CollectionDto, AppError> {
     let db = vault.get_db().await?;
     CollectionService::update(&db, id, dto).await
 }

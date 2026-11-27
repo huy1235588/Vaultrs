@@ -14,6 +14,7 @@ export interface Collection extends BaseEntity {
     slug: string;
     icon: string | null;
     description: string | null;
+    item_count?: number;
 }
 
 export interface CreateCollectionDto {

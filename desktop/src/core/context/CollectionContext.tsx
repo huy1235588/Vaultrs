@@ -33,7 +33,7 @@ interface CollectionState {
 }
 
 interface CollectionActions {
-    loadCollections: () => Promise<void>;
+    loadCollections: (silent?: boolean) => Promise<void>;
     selectCollection: (id: number | null, subView?: CollectionSubView) => void;
     setActiveSubView: (view: CollectionSubView) => void;
     addCollection: (dto: CreateCollectionDto) => Promise<Collection>;
@@ -66,18 +66,26 @@ export function CollectionProvider({
     const [attributes, setAttributes] = useState<Attribute[]>([]);
     const [attributesLoading, setAttributesLoading] = useState(false);
 
-    const loadCollections = useCallback(async () => {
-        setLoading(true);
+    const loadCollections = useCallback(async (silent = false) => {
+        if (!silent) {
+            setLoading(true);
+        }
         setError(null);
         try {
             const data = await collectionService.getCollections();
             setCollections(data);
+            setSelectedCollection((prev) => {
+                if (!prev) return null;
+                return data.find((c) => c.id === prev.id) ?? prev;
+            });
         } catch (err) {
             const message =
                 err instanceof Error ? err.message : "Failed to load collections";
             setError(message);
         } finally {
-            setLoading(false);
+            if (!silent) {
+                setLoading(false);
+            }
         }
     }, []);
 
@@ -98,16 +106,20 @@ export function CollectionProvider({
     const addCollection = useCallback(
         async (dto: CreateCollectionDto): Promise<Collection> => {
             const created = await collectionService.createCollection(dto);
-            await loadCollections();
-            return created;
+            const data = await collectionService.getCollections();
+            setCollections(data);
+            const nextSelected = data.find((c) => c.id === created.id) ?? created;
+            setSelectedCollection(nextSelected);
+            setActiveSubView("items");
+            return nextSelected;
         },
-        [loadCollections],
+        [],
     );
 
     const editCollection = useCallback(
         async (id: number, dto: UpdateCollectionDto): Promise<Collection> => {
             const updated = await collectionService.updateCollection(id, dto);
-            await loadCollections();
+            await loadCollections(true);
             setSelectedCollection((prev) =>
                 prev?.id === id ? updated : prev,
             );
@@ -122,7 +134,7 @@ export function CollectionProvider({
             setSelectedCollection((prev) =>
                 prev?.id === id ? null : prev,
             );
-            await loadCollections();
+            await loadCollections(true);
         },
         [loadCollections],
     );
