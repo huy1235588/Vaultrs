@@ -60,6 +60,29 @@ export function isDirectImageSrc(value: string): boolean {
     );
 }
 
+const ANIMATED_IMAGE_EXT_RE = /\.(gif|apng)(\?.*|#.*)?$/i;
+
+/**
+ * Returns true if the asset is an animated image format (e.g. GIF, APNG)
+ * whose original file/URL should be rendered instead of a static WebP thumbnail.
+ */
+export function isAnimatedImageAsset(asset: {
+    mime_type?: string | null;
+    relative_path?: string | null;
+    source_url?: string | null;
+}): boolean {
+    const mime = asset.mime_type?.toLowerCase().split(";")[0]?.trim();
+    if (mime === "image/gif" || mime === "image/apng") {
+        return true;
+    }
+    return (
+        (typeof asset.relative_path === "string" &&
+            ANIMATED_IMAGE_EXT_RE.test(asset.relative_path)) ||
+        (typeof asset.source_url === "string" &&
+            ANIMATED_IMAGE_EXT_RE.test(asset.source_url))
+    );
+}
+
 /**
  * React hook that resolves a vault-relative asset path or direct external/data URL
  * into a webview-safe image src. Direct URLs (`http://`, `https://`, `data:`, `blob:`)

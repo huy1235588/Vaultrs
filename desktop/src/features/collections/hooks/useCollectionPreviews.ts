@@ -3,7 +3,11 @@
  * for each populated collection to render rich visual previews on the Collections Overview.
  */
 import { useEffect, useState } from "react";
-import { initAssetResolver, resolveAssetUrlSync } from "@/core/utils/assetResolver";
+import {
+    initAssetResolver,
+    isAnimatedImageAsset,
+    resolveAssetUrlSync,
+} from "@/core/utils/assetResolver";
 import { assetService, itemService, type Asset } from "@/features/items";
 import type { Collection } from "../types";
 
@@ -15,6 +19,19 @@ export interface CollectionPreviewData {
 function resolveCoverUrl(cover: Asset | null | undefined): string | null {
     if (!cover || (cover.state !== "READY" && cover.state !== "CACHED")) {
         return null;
+    }
+    if (isAnimatedImageAsset(cover)) {
+        if (cover.source_type === "REMOTE" && cover.source_url) {
+            return cover.source_url;
+        }
+        if (cover.relative_path) {
+            const url = resolveAssetUrlSync(cover.relative_path);
+            if (url) return url;
+        }
+        if (cover.local_cache_path) {
+            const url = resolveAssetUrlSync(cover.local_cache_path);
+            if (url) return url;
+        }
     }
     if (cover.thumbnail_path) {
         const url = resolveAssetUrlSync(cover.thumbnail_path);

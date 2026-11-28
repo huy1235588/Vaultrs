@@ -21,7 +21,10 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { resolveAssetUrlSync } from "@/core/utils/assetResolver";
+import {
+    isAnimatedImageAsset,
+    resolveAssetUrlSync,
+} from "@/core/utils/assetResolver";
 import { cn } from "@/lib/utils";
 import type { SortField, SortOrder } from "@/core/types/common";
 import { useInfiniteItems } from "../hooks/useInfiniteItems";
@@ -56,6 +59,9 @@ function formatDate(timestamp: number): string {
 function getThumbnailUrl(cover: Asset | null | undefined): string | null {
     if (!cover || cover.state !== "READY") return null;
     if (cover.source_type === "REMOTE" && cover.source_url) return cover.source_url;
+    if (isAnimatedImageAsset(cover) && cover.relative_path) {
+        return resolveAssetUrlSync(cover.relative_path);
+    }
     if (cover.thumbnail_path) return resolveAssetUrlSync(cover.thumbnail_path);
     if (cover.relative_path) return resolveAssetUrlSync(cover.relative_path);
     return null;

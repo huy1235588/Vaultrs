@@ -230,7 +230,7 @@ export function extractImageFromDataTransfer(
         for (const file of Array.from(dt.files)) {
             if (
                 file.type.startsWith("image/") ||
-                /\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(file.name)
+                /\.(png|jpe?g|webp|gif|apng|bmp|avif|svg)$/i.test(file.name)
             ) {
                 return { kind: "file", file };
             }
@@ -252,6 +252,8 @@ function inferImageExtension(file: File): string {
             return "webp";
         case "image/gif":
             return "gif";
+        case "image/apng":
+            return "apng";
         case "image/svg+xml":
             return "svg";
         case "image/bmp":

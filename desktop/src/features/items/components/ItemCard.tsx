@@ -16,6 +16,7 @@ import {
     isCardDisplayableAttribute,
     type Attribute,
 } from "@/features/collections";
+import { isAnimatedImageAsset } from "@/core/utils/assetResolver";
 import { isImageUrlValue } from "@/features/collections/utils/mediaDrop";
 import type { Asset } from "../types";
 
@@ -62,6 +63,9 @@ function getCoverUrl(
         return cover.source_url;
     }
     if (!resolveUrl) return null;
+    if (isAnimatedImageAsset(cover) && cover.relative_path) {
+        return resolveUrl(cover.relative_path);
+    }
     if (cover.thumbnail_path) return resolveUrl(cover.thumbnail_path);
     if (cover.relative_path) return resolveUrl(cover.relative_path);
     return null;

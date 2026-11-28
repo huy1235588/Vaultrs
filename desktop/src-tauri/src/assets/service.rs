@@ -126,7 +126,7 @@ impl AssetService {
         url: &str,
         original_filename: Option<&str>,
     ) -> AppResult<AssetWithRole> {
-        // Extract filename from URL if not provided
+        // Extract filename and best-guess MIME type from URL if not provided
         let filename = original_filename
             .map(String::from)
             .unwrap_or_else(|| {
@@ -136,11 +136,20 @@ impl AssetService {
                     .to_string()
             });
 
+        let guessed_mime = url
+            .split(['?', '#'])
+            .next()
+            .and_then(|path| Path::new(path).extension())
+            .and_then(|ext| ext.to_str())
+            .map(super::storage::mime_from_extension)
+            .filter(|m| m.starts_with("image/"))
+            .unwrap_or("image/jpeg");
+
         let asset_model = models::ActiveModel {
             source_type: Set(SourceType::Remote.to_string()),
             source_url: Set(Some(url.to_string())),
             media_type: Set("IMAGE".to_string()),
-            mime_type: Set("image/jpeg".to_string()), // Best guess for remote
+            mime_type: Set(guessed_mime.to_string()),
             original_filename: Set(filename),
             state: Set(AssetState::Ready.to_string()),
             ..Default::default()
@@ -192,6 +201,15 @@ impl AssetService {
             }
         };
 
+        let response_mime = resp
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.split(';').next())
+            .map(str::trim)
+            .filter(|m| m.starts_with("image/"))
+            .map(String::from);
+
         let bytes = match resp.bytes().await {
             Ok(b) => b,
             Err(e) => {
@@ -211,6 +229,9 @@ impl AssetService {
                 update_model.width = Set(Some(result.original_width as i32));
                 update_model.height = Set(Some(result.original_height as i32));
                 update_model.file_size_bytes = Set(Some(bytes.len() as i64));
+                if let Some(mime) = response_mime {
+                    update_model.mime_type = Set(mime);
+                }
 
                 match update_model.update(db).await {
                     Ok(updated) => {
