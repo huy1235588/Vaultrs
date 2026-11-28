@@ -1,9 +1,8 @@
 /**
- * CreateCollectionView — Cover-first, zero-friction collection creation workspace
- * with inline Notion-style Emoji/Image icon popover, URL-first browser drag & drop
- * + Ctrl+V media input (external URLs stored directly without downloading; local
- * files & clipboard images saved to vault-storage), 2D pan + zoom, quick preset chips,
- * auto-grow description, grid aspect ratio selector, and interactive Live Preview.
+ * CreateCollectionView — Centered two-column collection creation workspace
+ * with inline Notion-style Emoji/Image icon popover, unified InteractiveCoverCard
+ * (pan/zoom, URL-first drop & Ctrl+V, Footer Pill Bar), quick preset chips,
+ * auto-grow description, and atomic Grid/Table + media settings creation.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -12,9 +11,9 @@ import {
     Check,
     FolderPlus,
     LayoutGrid,
-    List,
     Loader2,
     Sparkles,
+    Table2,
 } from "lucide-react";
 import { useCollections } from "@/core/context/CollectionContext";
 import { useLocalStorage } from "@/core/hooks/useLocalStorage";
@@ -27,7 +26,6 @@ import {
     TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import * as collectionSettingsService from "../api/collectionSettingsService";
 import {
     COLLECTION_QUICK_PRESETS,
     type CollectionQuickPreset,
@@ -41,10 +39,9 @@ import {
     resolveMediaInputToSrc,
     type ExtractedMediaInput,
 } from "../utils/mediaDrop";
-import { CollectionCard } from "./CollectionCard";
-import { CollectionCoverPicker } from "./CollectionCoverPicker";
 import { CollectionIcon } from "./CollectionIcon";
 import { IconPickerPopover } from "./IconPickerPopover";
+import { InteractiveCoverCard } from "./InteractiveCoverCard";
 
 const isMac =
     typeof navigator !== "undefined" &&
@@ -124,7 +121,7 @@ export function CreateCollectionView() {
     const [description, setDescription] = useState("");
     const [descriptionFocused, setDescriptionFocused] = useState(false);
 
-    const [defaultViewMode, setDefaultViewMode] = useState<"GRID" | "LIST">(
+    const [defaultViewMode, setDefaultViewMode] = useState<"GRID" | "TABLE">(
         createDraft?.initialViewMode ?? "GRID",
     );
     const [aspectPreset, setAspectPreset] = useState<
@@ -141,8 +138,6 @@ export function CreateCollectionView() {
 
     const nameInputRef = useRef<HTMLInputElement>(null);
     const descriptionRef = useRef<HTMLTextAreaElement>(null);
-    const coverZoneRef = useRef<HTMLDivElement | null>(null);
-    const previewCardRef = useRef<HTMLDivElement | null>(null);
     const stagedCoverRef = useRef<string | null>(null);
     const stagedIconRef = useRef<string>("");
 
@@ -311,7 +306,7 @@ export function CreateCollectionView() {
                 handleIconChange(committedIcon ?? "");
             }
 
-            const created = await addCollection({
+            await addCollection({
                 name: trimmedName,
                 slug: slug || undefined,
                 icon: committedIcon || undefined,
@@ -323,21 +318,9 @@ export function CreateCollectionView() {
                 cover_zoom: Math.round(coverZoom),
                 icon_position_x: Math.round(iconPositionX),
                 icon_position_y: Math.round(iconPositionY),
+                default_view_mode: defaultViewMode,
+                card_aspect_ratio: aspectPreset,
             });
-
-            try {
-                await collectionSettingsService.updateSettings(created.id, {
-                    appearance: {
-                        default_view_mode: defaultViewMode,
-                        card_aspect_ratio: aspectPreset,
-                    },
-                });
-            } catch (settingsErr) {
-                console.warn(
-                    "Created collection, but failed to save initial appearance settings:",
-                    settingsErr,
-                );
-            }
         } catch (err) {
             const message =
                 err instanceof Error
@@ -419,11 +402,11 @@ export function CreateCollectionView() {
     const previewMetaText =
         defaultViewMode === "GRID"
             ? `Grid · ${aspectPreset === "poster" ? "2:3" : aspectPreset === "square" ? "1:1" : "16:9"}`
-            : "Table list";
+            : "Table";
 
     return (
-        <div className="flex h-full w-full flex-col pb-12 animate-fade-in-up">
-            {/* ═══ Flush-Left Page Header ═══ */}
+        <div className="mx-auto flex h-full w-full max-w-4xl flex-col pb-12 animate-fade-in-up">
+            {/* ═══ Centered Page Header ═══ */}
             <div className="mb-5 flex items-start gap-3.5 border-b border-border/50 pb-4">
                 <Tooltip>
                     <TooltipTrigger asChild>
@@ -447,56 +430,19 @@ export function CreateCollectionView() {
                         Create Collection
                     </h1>
                     <p className="mt-0.5 text-sm text-muted-foreground">
-                        Set a cover image or theme, name your vault, and choose a layout.
+                        Set a cover image or theme, name your collection, and choose a layout.
                     </p>
                 </div>
             </div>
 
-            {/* ═══ Two-Column Workspace ═══ */}
+            {/* ═══ Centered Two-Column Workspace ═══ */}
             <form
                 onSubmit={handleSubmit}
-                className="grid w-full max-w-5xl grid-cols-1 items-start gap-8 lg:grid-cols-12"
+                className="grid w-full grid-cols-1 items-start gap-8 lg:grid-cols-12"
             >
-                {/* ─── Left Column: Compact Cover-First Form ─── */}
+                {/* ─── Left Column: Compact Form Inputs ─── */}
                 <div className="space-y-5 rounded-2xl border border-border/70 bg-card/60 p-5 shadow-xs sm:p-6 lg:col-span-7">
-                    {/* 1. Cover Image / Gradient Theme */}
-                    <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                            <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                Cover
-                            </Label>
-                            <span className="text-[11px] text-muted-foreground/70">
-                                {coverPath
-                                    ? icon.trim()
-                                        ? "Custom cover"
-                                        : "Auto-synced to sidebar icon"
-                                    : "Gradient backdrop"}
-                            </span>
-                        </div>
-
-                        <CollectionCoverPicker
-                            containerRef={coverZoneRef}
-                            coverPath={coverPath}
-                            coverGradient={coverGradient}
-                            coverPositionX={coverPositionX}
-                            coverPositionY={coverPositionY}
-                            coverZoom={coverZoom}
-                            fallbackSeed={trimmedName || "Untitled"}
-                            onCoverPathChange={handleCoverPathChange}
-                            onCoverGradientChange={setCoverGradient}
-                            onCoverPositionXChange={setCoverPositionX}
-                            onCoverPositionYChange={setCoverPositionY}
-                            onCoverZoomChange={setCoverZoom}
-                            isImporting={importingCover}
-                            error={coverError}
-                            onClearError={() => setCoverError(null)}
-                            onImportStarted={() => setImportingCover(true)}
-                            onImportFinished={() => setImportingCover(false)}
-                            onImportError={(msg) => setCoverError(msg)}
-                        />
-                    </div>
-
-                    {/* 2. Name + Inline Icon Popover + Quick Preset Chips */}
+                    {/* 1. Name + Inline Icon Popover + Quick Preset Chips */}
                     <div className="space-y-2.5">
                         <div className="flex items-center justify-between">
                             <Label
@@ -663,7 +609,7 @@ export function CreateCollectionView() {
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="text-sm font-semibold text-foreground">
-                                            Grid Cards
+                                            Grid
                                         </span>
                                         {defaultViewMode === "GRID" && (
                                             <Check className="size-3.5 text-foreground" />
@@ -677,11 +623,11 @@ export function CreateCollectionView() {
 
                             <button
                                 type="button"
-                                onClick={() => setDefaultViewMode("LIST")}
-                                aria-pressed={defaultViewMode === "LIST"}
+                                onClick={() => setDefaultViewMode("TABLE")}
+                                aria-pressed={defaultViewMode === "TABLE"}
                                 className={cn(
                                     "group relative flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-all duration-150",
-                                    defaultViewMode === "LIST"
+                                    defaultViewMode === "TABLE"
                                         ? "border-foreground/30 bg-accent/60 ring-1 ring-foreground/15"
                                         : "border-border/50 bg-background/25 hover:border-border hover:bg-muted/30",
                                 )}
@@ -689,24 +635,24 @@ export function CreateCollectionView() {
                                 <span
                                     className={cn(
                                         "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors",
-                                        defaultViewMode === "LIST"
+                                        defaultViewMode === "TABLE"
                                             ? "bg-background text-foreground shadow-2xs"
                                             : "bg-muted/50 text-muted-foreground group-hover:text-foreground",
                                     )}
                                 >
-                                    <List className="size-4" />
+                                    <Table2 className="size-4" />
                                 </span>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="text-sm font-semibold text-foreground">
-                                            Table List
+                                            Table
                                         </span>
-                                        {defaultViewMode === "LIST" && (
+                                        {defaultViewMode === "TABLE" && (
                                             <Check className="size-3.5 text-foreground" />
                                         )}
                                     </div>
                                     <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                                        Compact rows — great for notes, links &amp; records.
+                                        Structured rows — great for notes, links &amp; records.
                                     </p>
                                 </div>
                             </button>
@@ -817,19 +763,22 @@ export function CreateCollectionView() {
                     </div>
                 </div>
 
-                {/* ─── Right Column: Interactive Live Preview (Home Card + Real-Time Sidebar) ─── */}
+                {/* ─── Right Column: Interactive Cover Card & Real-Time Sidebar ─── */}
                 <div className="space-y-5 lg:sticky lg:top-6 lg:col-span-5">
-                    {/* 1. Home Card Preview */}
+                    {/* 1. Interactive Cover Card */}
                     <div className="space-y-2.5">
                         <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-muted-foreground/75">
-                            <span>Live Preview · Home Card</span>
+                            <span>Cover &amp; Home Card</span>
                             <span className="font-normal normal-case text-muted-foreground/65">
-                                Drop image or click to edit
+                                {coverPath
+                                    ? icon.trim()
+                                        ? "Custom cover"
+                                        : "Auto-synced to sidebar icon"
+                                    : "Click text to edit"}
                             </span>
                         </div>
 
-                        <CollectionCard
-                            containerRef={previewCardRef}
+                        <InteractiveCoverCard
                             name={name}
                             icon={icon}
                             description={description}
@@ -842,22 +791,22 @@ export function CreateCollectionView() {
                             iconPositionY={iconPositionY}
                             itemCount={0}
                             metaText={previewMetaText}
-                            interactivePreview
-                            onDropMedia={(input) =>
-                                void importCoverFromMedia(input)
-                            }
-                            onDropMediaError={(msg) => setCoverError(msg)}
+                            onCoverPathChange={handleCoverPathChange}
+                            onCoverGradientChange={setCoverGradient}
+                            onCoverPositionXChange={setCoverPositionX}
+                            onCoverPositionYChange={setCoverPositionY}
+                            onCoverZoomChange={setCoverZoom}
                             onClickIcon={() => setIconPopoverOpen(true)}
                             onClickTitle={() => nameInputRef.current?.focus()}
                             onClickDescription={() =>
                                 descriptionRef.current?.focus()
                             }
-                            onClickCover={() =>
-                                coverZoneRef.current?.scrollIntoView({
-                                    behavior: "smooth",
-                                    block: "nearest",
-                                })
-                            }
+                            isImporting={importingCover}
+                            error={coverError}
+                            onClearError={() => setCoverError(null)}
+                            onImportStarted={() => setImportingCover(true)}
+                            onImportFinished={() => setImportingCover(false)}
+                            onImportError={(msg) => setCoverError(msg)}
                         />
                     </div>
 

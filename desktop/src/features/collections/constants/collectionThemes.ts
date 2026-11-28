@@ -90,7 +90,7 @@ export interface CollectionQuickPreset {
     label: string;
     icon: string;
     gradientId: string;
-    viewMode: "GRID" | "LIST";
+    viewMode: "GRID" | "TABLE";
     aspectPreset: CardAspectPreset;
 }
 
@@ -120,7 +120,7 @@ export const COLLECTION_QUICK_PRESETS: CollectionQuickPreset[] = [
         label: "Notes",
         icon: "📝",
         gradientId: "ocean",
-        viewMode: "LIST",
+        viewMode: "TABLE",
         aspectPreset: "poster",
     },
 ];

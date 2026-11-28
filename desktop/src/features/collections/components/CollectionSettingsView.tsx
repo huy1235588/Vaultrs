@@ -44,11 +44,9 @@ import {
 import { cn } from "@/lib/utils";
 import type { AssetRole } from "@/core/types/common";
 import { useCollectionSettings } from "../hooks/useCollectionSettings";
-import { CollectionCard } from "./CollectionCard";
-import { CollectionCoverPicker } from "./CollectionCoverPicker";
-import { CollectionIcon } from "./CollectionIcon";
 import { DeleteCollectionDialog } from "./DeleteCollectionDialog";
 import { IconPickerPopover } from "./IconPickerPopover";
+import { InteractiveCoverCard } from "./InteractiveCoverCard";
 import { commitMediaValue, releaseStagedMedia } from "../utils/mediaDrop";
 import type { MediaSettings } from "../types";
 
@@ -91,6 +89,9 @@ export function CollectionSettingsView() {
     const [iconPositionY, setIconPositionY] = useState<number>(
         selectedCollection?.icon_position_y ?? 50,
     );
+    const [iconPopoverOpen, setIconPopoverOpen] = useState(false);
+    const nameInputRef = useRef<HTMLInputElement>(null);
+    const descInputRef = useRef<HTMLTextAreaElement>(null);
     const [savingGeneral, setSavingGeneral] = useState(false);
     const [generalSaved, setGeneralSaved] = useState(false);
     const [generalError, setGeneralError] = useState<string | null>(null);
@@ -235,47 +236,22 @@ export function CollectionSettingsView() {
 
     return (
         <div className="flex h-full flex-col animate-slide-in-right max-w-4xl mx-auto w-full pb-16">
-            {/* ═══ Top Breadcrumbs & Page Header ═══ */}
-            <div className="mb-6 flex flex-col gap-4 border-b border-border/50 pb-5">
-                <div className="flex items-center gap-3">
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button
-                                variant="outline"
-                                size="icon-sm"
-                                onClick={() => setActiveSubView("items")}
-                                aria-label="Back to items"
-                            >
-                                <ArrowLeft className="size-4" />
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="bottom">Back to items</TooltipContent>
-                    </Tooltip>
-
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <button
-                            type="button"
+            {/* ═══ Page Header ═══ */}
+            <div className="mb-6 flex items-start gap-3.5 border-b border-border/50 pb-5">
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant="outline"
+                            size="icon-sm"
                             onClick={() => setActiveSubView("items")}
-                            className="flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer"
+                            aria-label="Back to items"
+                            className="mt-1 shrink-0"
                         >
-                            <CollectionIcon
-                                icon={selectedCollection.icon}
-                                coverPath={selectedCollection.cover_path}
-                                coverPositionX={selectedCollection.cover_position_x}
-                                coverPositionY={selectedCollection.cover_position_y}
-                                coverZoom={selectedCollection.cover_zoom}
-                                iconPositionX={selectedCollection.icon_position_x}
-                                iconPositionY={selectedCollection.icon_position_y}
-                                coverGradient={selectedCollection.cover_gradient}
-                                fallbackSeed={selectedCollection.name}
-                                size="xs"
-                            />
-                            <span className="font-medium">{selectedCollection.name}</span>
-                        </button>
-                        <span className="opacity-40">/</span>
-                        <span className="font-semibold text-foreground">Collection Settings</span>
-                    </div>
-                </div>
+                            <ArrowLeft className="size-4" />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">Back to items</TooltipContent>
+                </Tooltip>
 
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
@@ -321,88 +297,84 @@ export function CollectionSettingsView() {
                     </CardHeader>
 
                     <CardContent>
-                        <form onSubmit={handleSaveGeneral} className="space-y-5">
-                            <div className="space-y-2">
-                                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Cover Image &amp; Theme
-                                </Label>
-                                <CollectionCoverPicker
-                                    coverPath={coverPath}
-                                    coverGradient={coverGradient}
-                                    coverPositionX={coverPositionX}
-                                    coverPositionY={coverPositionY}
-                                    coverZoom={coverZoom}
-                                    fallbackSeed={name.trim() || "Untitled"}
-                                    onCoverPathChange={handleCoverPathChange}
-                                    onCoverGradientChange={setCoverGradient}
-                                    onCoverPositionXChange={setCoverPositionX}
-                                    onCoverPositionYChange={setCoverPositionY}
-                                    onCoverZoomChange={setCoverZoom}
-                                    className="max-w-xl"
-                                />
-                            </div>
+                        <form onSubmit={handleSaveGeneral} className="space-y-6">
+                            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                                <div className="space-y-5 lg:col-span-7">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="collection-name" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Name &amp; Icon <span className="text-destructive">*</span>
+                                        </Label>
+                                        <div className="flex items-center gap-2">
+                                            <IconPickerPopover
+                                                icon={icon}
+                                                onIconChange={handleIconChange}
+                                                coverPath={coverPath}
+                                                coverPositionX={coverPositionX}
+                                                coverPositionY={coverPositionY}
+                                                coverZoom={coverZoom}
+                                                coverGradient={coverGradient}
+                                                iconPositionX={iconPositionX}
+                                                iconPositionY={iconPositionY}
+                                                onIconPositionChange={(x, y) => {
+                                                    setIconPositionX(x);
+                                                    setIconPositionY(y);
+                                                }}
+                                                open={iconPopoverOpen}
+                                                onOpenChange={setIconPopoverOpen}
+                                            />
+                                            <Input
+                                                ref={nameInputRef}
+                                                id="collection-name"
+                                                value={name}
+                                                onChange={(e) => setName(e.target.value)}
+                                                placeholder="Collection name..."
+                                                className="h-11 flex-1"
+                                            />
+                                        </div>
+                                    </div>
 
-                            <div className="space-y-2">
-                                <Label htmlFor="collection-name" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Name &amp; Icon <span className="text-destructive">*</span>
-                                </Label>
-                                <div className="flex items-center gap-2 max-w-md">
-                                    <IconPickerPopover
+                                    <div className="space-y-2">
+                                        <Label htmlFor="collection-description" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Description
+                                        </Label>
+                                        <textarea
+                                            ref={descInputRef}
+                                            id="collection-description"
+                                            value={description}
+                                            onChange={(e) => setDescription(e.target.value)}
+                                            placeholder="Optional description of this collection's purpose or contents..."
+                                            rows={3}
+                                            className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/20"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2 lg:col-span-5">
+                                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                        Cover &amp; Home Card
+                                    </Label>
+                                    <InteractiveCoverCard
+                                        name={name}
                                         icon={icon}
-                                        onIconChange={handleIconChange}
+                                        description={description}
                                         coverPath={coverPath}
+                                        coverGradient={coverGradient}
                                         coverPositionX={coverPositionX}
                                         coverPositionY={coverPositionY}
                                         coverZoom={coverZoom}
-                                        coverGradient={coverGradient}
                                         iconPositionX={iconPositionX}
                                         iconPositionY={iconPositionY}
-                                        onIconPositionChange={(x, y) => {
-                                            setIconPositionX(x);
-                                            setIconPositionY(y);
-                                        }}
-                                    />
-                                    <Input
-                                        id="collection-name"
-                                        value={name}
-                                        onChange={(e) => setName(e.target.value)}
-                                        placeholder="Collection name..."
-                                        className="h-11 flex-1"
+                                        itemCount={selectedCollection.item_count ?? 0}
+                                        onCoverPathChange={handleCoverPathChange}
+                                        onCoverGradientChange={setCoverGradient}
+                                        onCoverPositionXChange={setCoverPositionX}
+                                        onCoverPositionYChange={setCoverPositionY}
+                                        onCoverZoomChange={setCoverZoom}
+                                        onClickIcon={() => setIconPopoverOpen(true)}
+                                        onClickTitle={() => nameInputRef.current?.focus()}
+                                        onClickDescription={() => descInputRef.current?.focus()}
                                     />
                                 </div>
-                            </div>
-
-                            <div className="space-y-2 max-w-sm">
-                                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Card Preview
-                                </span>
-                                <CollectionCard
-                                    name={name}
-                                    icon={icon}
-                                    description={description}
-                                    coverPath={coverPath}
-                                    coverGradient={coverGradient}
-                                    coverPositionX={coverPositionX}
-                                    coverPositionY={coverPositionY}
-                                    coverZoom={coverZoom}
-                                    iconPositionX={iconPositionX}
-                                    iconPositionY={iconPositionY}
-                                    itemCount={selectedCollection.item_count ?? 0}
-                                />
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label htmlFor="collection-description" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Description
-                                </Label>
-                                <textarea
-                                    id="collection-description"
-                                    value={description}
-                                    onChange={(e) => setDescription(e.target.value)}
-                                    placeholder="Optional description of this collection's purpose or contents..."
-                                    rows={3}
-                                    className="w-full max-w-xl rounded-lg border border-input bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/20"
-                                />
                             </div>
 
                             {generalError && (

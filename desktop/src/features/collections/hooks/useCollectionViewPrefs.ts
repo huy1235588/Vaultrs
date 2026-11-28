@@ -1,11 +1,18 @@
 /**
- * useCollectionViewPrefs — Stores per-collection view preferences
- * (viewMode, sortField, sortOrder, cardWidth, cardHeight, showPropertiesOnCard, etc.)
- * in localStorage.
+ * useCollectionViewPrefs — Manages per-collection View Configuration in localStorage,
+ * keeping Default Configuration and Current View Configuration separate and
+ * preserving hidden mode/metadata values across toggles.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SortField, SortOrder } from "@/core/types/common";
+import {
+    CARD_HEIGHT_BOUNDS,
+    CARD_WIDTH_BOUNDS,
+    clampDimension,
+    getDefaultVisibleAttributeKeys,
+} from "../constants/viewOptionsConfig";
 import type {
+    Attribute,
     CardAspectPreset,
     CollectionSettings,
     CollectionViewPrefs,
@@ -14,30 +21,63 @@ import type {
 
 const STORAGE_KEY = "vaultrs-collection-view-prefs";
 
-/** Calculate height from width and aspect ratio preset. */
+interface ResolvedViewPrefs {
+    viewMode: ViewMode;
+    sortField: SortField;
+    sortOrder: SortOrder;
+    cardSize: "SMALL" | "MEDIUM" | "LARGE";
+    cardWidth: number;
+    cardHeight: number;
+    aspectPreset: CardAspectPreset;
+    lockAspectRatio: boolean;
+    showTitleOnCard: boolean;
+    showPropertiesOnCard: boolean;
+    showDateOnCard: boolean;
+    visibleCardAttributeKeys?: string[];
+}
+
+/** Calculate clamped cover height from width and aspect ratio preset. */
 export function calculateHeightFromAspect(
     width: number,
     preset: CardAspectPreset,
     currentHeight: number,
 ): number {
+    const safeWidth = clampDimension(
+        width,
+        CARD_WIDTH_BOUNDS.min,
+        CARD_WIDTH_BOUNDS.max,
+    );
+
+    let rawHeight: number;
     switch (preset) {
         case "poster": // 2:3
-            return Math.round(width * 1.5);
+            rawHeight = safeWidth * 1.5;
+            break;
         case "book": // 3:4
-            return Math.round(width * 1.333);
+            rawHeight = safeWidth * (4 / 3);
+            break;
         case "square": // 1:1
-            return width;
+            rawHeight = safeWidth;
+            break;
         case "landscape": // 16:10
-            return Math.round(width * 0.625);
+            rawHeight = safeWidth * 0.625;
+            break;
         case "video": // 16:9
-            return Math.round(width * 0.5625);
+            rawHeight = safeWidth * 0.5625;
+            break;
         case "custom":
         default:
-            return currentHeight;
+            rawHeight = currentHeight;
+            break;
     }
+
+    return clampDimension(
+        rawHeight,
+        CARD_HEIGHT_BOUNDS.min,
+        CARD_HEIGHT_BOUNDS.max,
+    );
 }
 
-/** Read the entire prefs map from localStorage. */
 function readAllPrefs(): Record<string, CollectionViewPrefs> {
     try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -47,7 +87,6 @@ function readAllPrefs(): Record<string, CollectionViewPrefs> {
     }
 }
 
-/** Write the entire prefs map to localStorage. */
 function writeAllPrefs(prefs: Record<string, CollectionViewPrefs>) {
     try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
@@ -56,26 +95,28 @@ function writeAllPrefs(prefs: Record<string, CollectionViewPrefs>) {
     }
 }
 
-/** Read prefs for a single collection. Returns undefined if none saved. */
 function readPrefs(collectionId: number): CollectionViewPrefs | undefined {
     return readAllPrefs()[String(collectionId)];
 }
 
-/** Persist prefs for a single collection. */
 function savePrefs(collectionId: number, prefs: CollectionViewPrefs) {
     const all = readAllPrefs();
     all[String(collectionId)] = prefs;
     writeAllPrefs(all);
 }
 
-/**
- * Derive initial/default prefs from CollectionSettings (DB defaults).
- */
+function normalizeViewMode(raw: unknown, fallback: ViewMode): ViewMode {
+    if (raw === "grid") return "grid";
+    if (raw === "table" || raw === "list") return "table";
+    return fallback;
+}
+
+/** Derive Default Configuration from CollectionSettings. */
 function defaultsFromSettings(
     settings: CollectionSettings | null,
-): Required<CollectionViewPrefs> {
+): ResolvedViewPrefs {
     const viewMode: ViewMode =
-        settings?.appearance.default_view_mode === "GRID" ? "grid" : "list";
+        settings?.appearance.default_view_mode === "GRID" ? "grid" : "table";
 
     let sortField: SortField = "created_at";
     const field = settings?.behavior.default_sort_field as SortField | undefined;
@@ -94,6 +135,7 @@ function defaultsFromSettings(
         "MEDIUM";
     const cardWidth =
         cardSize === "SMALL" ? 160 : cardSize === "LARGE" ? 260 : 200;
+
     const validAspects: CardAspectPreset[] = [
         "poster",
         "book",
@@ -107,6 +149,7 @@ function defaultsFromSettings(
         configuredAspect && validAspects.includes(configuredAspect)
             ? configuredAspect
             : "poster";
+
     const defaultHeight =
         cardSize === "SMALL" ? 220 : cardSize === "LARGE" ? 360 : 280;
     const cardHeight = calculateHeightFromAspect(
@@ -114,9 +157,6 @@ function defaultsFromSettings(
         aspectPreset,
         defaultHeight,
     );
-    const showTitleOnCard = settings?.appearance.show_title_on_card ?? true;
-    const showPropertiesOnCard = true;
-    const showDateOnCard = true;
 
     return {
         viewMode,
@@ -126,9 +166,11 @@ function defaultsFromSettings(
         cardWidth,
         cardHeight,
         aspectPreset,
-        showTitleOnCard,
-        showPropertiesOnCard,
-        showDateOnCard,
+        lockAspectRatio: aspectPreset !== "custom",
+        showTitleOnCard: settings?.appearance.show_title_on_card ?? true,
+        showPropertiesOnCard: false,
+        showDateOnCard: true,
+        visibleCardAttributeKeys: [],
     };
 }
 
@@ -140,9 +182,12 @@ export interface UseCollectionViewPrefsResult {
     cardWidth: number;
     cardHeight: number;
     aspectPreset: CardAspectPreset;
+    lockAspectRatio: boolean;
     showTitleOnCard: boolean;
     showPropertiesOnCard: boolean;
     showDateOnCard: boolean;
+    visibleCardAttributeKeys: string[] | undefined;
+    isAtDisplayDefaults: boolean;
     setViewMode: (mode: ViewMode) => void;
     setSortField: (field: SortField) => void;
     setSortOrder: (order: SortOrder) => void;
@@ -150,9 +195,14 @@ export interface UseCollectionViewPrefsResult {
     setCardWidth: (width: number) => void;
     setCardHeight: (height: number) => void;
     setAspectPreset: (preset: CardAspectPreset) => void;
+    setLockAspectRatio: (locked: boolean) => void;
     setShowTitleOnCard: (show: boolean) => void;
-    setShowPropertiesOnCard: (show: boolean) => void;
+    setShowPropertiesOnCard: (
+        show: boolean,
+        fallbackAttributes?: Attribute[],
+    ) => void;
     setShowDateOnCard: (show: boolean) => void;
+    setVisibleCardAttributeKeys: (keys: string[]) => void;
     resetDefaults: () => void;
 }
 
@@ -160,47 +210,72 @@ export function useCollectionViewPrefs(
     collectionId: number | undefined,
     settings: CollectionSettings | null,
 ): UseCollectionViewPrefsResult {
-    const resolvePrefs = useCallback(
-        (id: number | undefined): Required<CollectionViewPrefs> => {
-            const defaults = defaultsFromSettings(settings);
-            if (id === undefined) {
-                return defaults;
-            }
-            const saved = readPrefs(id);
-            if (saved) {
-                const cardWidth = saved.cardWidth ?? defaults.cardWidth;
-                const aspectPreset = saved.aspectPreset ?? defaults.aspectPreset;
-                const cardHeight =
-                    saved.cardHeight ??
-                    calculateHeightFromAspect(
-                        cardWidth,
-                        aspectPreset,
-                        defaults.cardHeight,
-                    );
-
-                return {
-                    viewMode: saved.viewMode ?? defaults.viewMode,
-                    sortField: saved.sortField ?? defaults.sortField,
-                    sortOrder: saved.sortOrder ?? defaults.sortOrder,
-                    cardSize: saved.cardSize ?? defaults.cardSize,
-                    cardWidth,
-                    cardHeight,
-                    aspectPreset,
-                    showTitleOnCard:
-                        saved.showTitleOnCard ?? defaults.showTitleOnCard,
-                    showPropertiesOnCard:
-                        saved.showPropertiesOnCard ??
-                        defaults.showPropertiesOnCard,
-                    showDateOnCard:
-                        saved.showDateOnCard ?? defaults.showDateOnCard,
-                };
-            }
-            return defaults;
-        },
+    const defaultConfig = useMemo(
+        () => defaultsFromSettings(settings),
         [settings],
     );
 
-    const [prefs, setPrefsState] = useState<Required<CollectionViewPrefs>>(() =>
+    const resolvePrefs = useCallback(
+        (id: number | undefined): ResolvedViewPrefs => {
+            if (id === undefined) {
+                return defaultConfig;
+            }
+            const saved = readPrefs(id);
+            if (!saved) {
+                return defaultConfig;
+            }
+
+            const cardWidth = clampDimension(
+                saved.cardWidth ?? defaultConfig.cardWidth,
+                CARD_WIDTH_BOUNDS.min,
+                CARD_WIDTH_BOUNDS.max,
+            );
+            const aspectPreset = saved.aspectPreset ?? defaultConfig.aspectPreset;
+            const rawHeight =
+                saved.cardHeight ??
+                calculateHeightFromAspect(
+                    cardWidth,
+                    aspectPreset,
+                    defaultConfig.cardHeight,
+                );
+            const cardHeight = clampDimension(
+                rawHeight,
+                CARD_HEIGHT_BOUNDS.min,
+                CARD_HEIGHT_BOUNDS.max,
+            );
+            const lockAspectRatio =
+                saved.lockAspectRatio ?? aspectPreset !== "custom";
+
+            return {
+                viewMode: normalizeViewMode(
+                    saved.viewMode,
+                    defaultConfig.viewMode,
+                ),
+                sortField: saved.sortField ?? defaultConfig.sortField,
+                sortOrder: saved.sortOrder ?? defaultConfig.sortOrder,
+                cardSize: saved.cardSize ?? defaultConfig.cardSize,
+                cardWidth,
+                cardHeight,
+                aspectPreset,
+                lockAspectRatio,
+                showTitleOnCard:
+                    saved.showTitleOnCard ?? defaultConfig.showTitleOnCard,
+                showPropertiesOnCard:
+                    saved.showPropertiesOnCard ??
+                    defaultConfig.showPropertiesOnCard,
+                showDateOnCard:
+                    saved.showDateOnCard ?? defaultConfig.showDateOnCard,
+                visibleCardAttributeKeys: Array.isArray(
+                    saved.visibleCardAttributeKeys,
+                )
+                    ? saved.visibleCardAttributeKeys
+                    : undefined,
+            };
+        },
+        [defaultConfig],
+    );
+
+    const [prefs, setPrefsState] = useState<ResolvedViewPrefs>(() =>
         resolvePrefs(collectionId),
     );
 
@@ -226,12 +301,11 @@ export function useCollectionViewPrefs(
             appliedSettingsForIdRef.current = collectionId;
         }
 
-        const resolved = resolvePrefs(collectionId);
-        setPrefsState(resolved);
+        setPrefsState(resolvePrefs(collectionId));
     }, [collectionId, settings, resolvePrefs]);
 
     const persist = useCallback(
-        (updated: Required<CollectionViewPrefs>) => {
+        (updated: ResolvedViewPrefs) => {
             if (collectionId !== undefined) {
                 savePrefs(collectionId, updated);
             }
@@ -279,12 +353,13 @@ export function useCollectionViewPrefs(
                     size === "SMALL" ? 160 : size === "LARGE" ? 260 : 200;
                 const height =
                     size === "SMALL" ? 220 : size === "LARGE" ? 360 : 280;
-                const next: Required<CollectionViewPrefs> = {
+                const next: ResolvedViewPrefs = {
                     ...prev,
                     cardSize: size,
                     cardWidth: width,
                     cardHeight: height,
                     aspectPreset: "poster",
+                    lockAspectRatio: true,
                 };
                 persist(next);
                 return next;
@@ -295,19 +370,32 @@ export function useCollectionViewPrefs(
 
     const setCardWidth = useCallback(
         (width: number) => {
+            const safeWidth = clampDimension(
+                width,
+                CARD_WIDTH_BOUNDS.min,
+                CARD_WIDTH_BOUNDS.max,
+            );
             setPrefsState((prev) => {
-                const height =
-                    prev.aspectPreset !== "custom"
-                        ? calculateHeightFromAspect(
-                              width,
-                              prev.aspectPreset,
-                              prev.cardHeight,
-                          )
-                        : prev.cardHeight;
-                const next: Required<CollectionViewPrefs> = {
+                let nextHeight = prev.cardHeight;
+                if (prev.aspectPreset !== "custom") {
+                    nextHeight = calculateHeightFromAspect(
+                        safeWidth,
+                        prev.aspectPreset,
+                        prev.cardHeight,
+                    );
+                } else if (prev.lockAspectRatio && prev.cardWidth > 0) {
+                    const ratio = prev.cardHeight / prev.cardWidth;
+                    nextHeight = clampDimension(
+                        safeWidth * ratio,
+                        CARD_HEIGHT_BOUNDS.min,
+                        CARD_HEIGHT_BOUNDS.max,
+                    );
+                }
+
+                const next: ResolvedViewPrefs = {
                     ...prev,
-                    cardWidth: width,
-                    cardHeight: height,
+                    cardWidth: safeWidth,
+                    cardHeight: nextHeight,
                 };
                 persist(next);
                 return next;
@@ -318,11 +406,36 @@ export function useCollectionViewPrefs(
 
     const setCardHeight = useCallback(
         (height: number) => {
+            const safeHeight = clampDimension(
+                height,
+                CARD_HEIGHT_BOUNDS.min,
+                CARD_HEIGHT_BOUNDS.max,
+            );
             setPrefsState((prev) => {
-                const next: Required<CollectionViewPrefs> = {
+                if (prev.aspectPreset !== "custom") {
+                    const next: ResolvedViewPrefs = {
+                        ...prev,
+                        cardHeight: safeHeight,
+                        aspectPreset: "custom",
+                        lockAspectRatio: false,
+                    };
+                    persist(next);
+                    return next;
+                }
+
+                const nextWidth =
+                    prev.lockAspectRatio && prev.cardHeight > 0
+                        ? clampDimension(
+                              safeHeight * (prev.cardWidth / prev.cardHeight),
+                              CARD_WIDTH_BOUNDS.min,
+                              CARD_WIDTH_BOUNDS.max,
+                          )
+                        : prev.cardWidth;
+
+                const next: ResolvedViewPrefs = {
                     ...prev,
-                    cardHeight: height,
-                    aspectPreset: "custom",
+                    cardWidth: nextWidth,
+                    cardHeight: safeHeight,
                 };
                 persist(next);
                 return next;
@@ -334,15 +447,49 @@ export function useCollectionViewPrefs(
     const setAspectPreset = useCallback(
         (preset: CardAspectPreset) => {
             setPrefsState((prev) => {
+                if (preset === "custom") {
+                    const next: ResolvedViewPrefs = {
+                        ...prev,
+                        aspectPreset: "custom",
+                        lockAspectRatio: false,
+                    };
+                    persist(next);
+                    return next;
+                }
+
                 const height = calculateHeightFromAspect(
                     prev.cardWidth,
                     preset,
                     prev.cardHeight,
                 );
-                const next: Required<CollectionViewPrefs> = {
+                const next: ResolvedViewPrefs = {
                     ...prev,
                     aspectPreset: preset,
+                    lockAspectRatio: true,
                     cardHeight: height,
+                };
+                persist(next);
+                return next;
+            });
+        },
+        [persist],
+    );
+
+    const setLockAspectRatio = useCallback(
+        (locked: boolean) => {
+            setPrefsState((prev) => {
+                if (!locked && prev.aspectPreset !== "custom") {
+                    const next: ResolvedViewPrefs = {
+                        ...prev,
+                        aspectPreset: "custom",
+                        lockAspectRatio: false,
+                    };
+                    persist(next);
+                    return next;
+                }
+                const next: ResolvedViewPrefs = {
+                    ...prev,
+                    lockAspectRatio: locked,
                 };
                 persist(next);
                 return next;
@@ -363,9 +510,22 @@ export function useCollectionViewPrefs(
     );
 
     const setShowPropertiesOnCard = useCallback(
-        (show: boolean) => {
+        (show: boolean, fallbackAttributes?: Attribute[]) => {
             setPrefsState((prev) => {
-                const next = { ...prev, showPropertiesOnCard: show };
+                const shouldSeed =
+                    show &&
+                    (!prev.visibleCardAttributeKeys ||
+                        prev.visibleCardAttributeKeys.length === 0) &&
+                    fallbackAttributes &&
+                    fallbackAttributes.length > 0;
+
+                const next: ResolvedViewPrefs = {
+                    ...prev,
+                    showPropertiesOnCard: show,
+                    visibleCardAttributeKeys: shouldSeed
+                        ? getDefaultVisibleAttributeKeys(fallbackAttributes, 2)
+                        : prev.visibleCardAttributeKeys,
+                };
                 persist(next);
                 return next;
             });
@@ -384,11 +544,43 @@ export function useCollectionViewPrefs(
         [persist],
     );
 
+    const setVisibleCardAttributeKeys = useCallback(
+        (keys: string[]) => {
+            const uniqueKeys = Array.from(new Set(keys));
+            setPrefsState((prev) => {
+                const next = { ...prev, visibleCardAttributeKeys: uniqueKeys };
+                persist(next);
+                return next;
+            });
+        },
+        [persist],
+    );
+
     const resetDefaults = useCallback(() => {
-        const defaults = defaultsFromSettings(settings);
-        setPrefsState(defaults);
-        persist(defaults);
-    }, [settings, persist]);
+        setPrefsState((prev) => {
+            const next: ResolvedViewPrefs = {
+                ...defaultConfig,
+                sortField: prev.sortField,
+                sortOrder: prev.sortOrder,
+            };
+            persist(next);
+            return next;
+        });
+    }, [defaultConfig, persist]);
+
+    const isAtDisplayDefaults = useMemo(() => {
+        return (
+            prefs.viewMode === defaultConfig.viewMode &&
+            prefs.cardWidth === defaultConfig.cardWidth &&
+            prefs.cardHeight === defaultConfig.cardHeight &&
+            prefs.aspectPreset === defaultConfig.aspectPreset &&
+            prefs.lockAspectRatio === defaultConfig.lockAspectRatio &&
+            prefs.showTitleOnCard === defaultConfig.showTitleOnCard &&
+            prefs.showPropertiesOnCard === defaultConfig.showPropertiesOnCard &&
+            prefs.showDateOnCard === defaultConfig.showDateOnCard &&
+            (prefs.visibleCardAttributeKeys ?? []).length === 0
+        );
+    }, [prefs, defaultConfig]);
 
     return {
         viewMode: prefs.viewMode,
@@ -398,9 +590,12 @@ export function useCollectionViewPrefs(
         cardWidth: prefs.cardWidth,
         cardHeight: prefs.cardHeight,
         aspectPreset: prefs.aspectPreset,
+        lockAspectRatio: prefs.lockAspectRatio,
         showTitleOnCard: prefs.showTitleOnCard,
         showPropertiesOnCard: prefs.showPropertiesOnCard,
         showDateOnCard: prefs.showDateOnCard,
+        visibleCardAttributeKeys: prefs.visibleCardAttributeKeys,
+        isAtDisplayDefaults,
         setViewMode,
         setSortField,
         setSortOrder,
@@ -408,9 +603,11 @@ export function useCollectionViewPrefs(
         setCardWidth,
         setCardHeight,
         setAspectPreset,
+        setLockAspectRatio,
         setShowTitleOnCard,
         setShowPropertiesOnCard,
         setShowDateOnCard,
+        setVisibleCardAttributeKeys,
         resetDefaults,
     };
 }

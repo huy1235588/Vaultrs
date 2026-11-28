@@ -1,19 +1,19 @@
 /**
  * ItemTable — Virtualized table displaying items with infinite scroll.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
     AlertCircle,
     ArrowDown,
     ArrowUp,
     ChevronRight,
-    FileText,
     ImageIcon,
     Loader2,
     SearchX,
     Trash2,
 } from "lucide-react";
+import { useCollections } from "@/core/context/CollectionContext";
 import { useItem } from "@/core/context/ItemContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import type { SortField, SortOrder } from "@/core/types/common";
 import { useInfiniteItems } from "../hooks/useInfiniteItems";
 import { useCoverImages } from "../hooks/useCoverImages";
+import { CollectionEmptyState } from "./CollectionEmptyState";
 import { DeleteItemDialog } from "./DeleteItemDialog";
 import type { Asset, Item } from "../types";
 
@@ -35,8 +36,11 @@ interface ItemTableProps {
     sortField?: SortField;
     sortOrder?: SortOrder;
     filterTitle?: string;
+    showItemCovers?: boolean;
     onSortChange?: (field: SortField, order: SortOrder) => void;
     onTotalChange?: (total: number) => void;
+    onAddItem?: () => void;
+    onManageFields?: () => void;
 }
 
 const ROW_HEIGHT = 48;
@@ -115,9 +119,13 @@ export function ItemTable({
     sortField = "created_at",
     sortOrder = "DESC",
     filterTitle,
+    showItemCovers = true,
     onSortChange,
     onTotalChange,
+    onAddItem,
+    onManageFields,
 }: ItemTableProps) {
+    const { attributes } = useCollections();
     const { selectItem } = useItem();
     const {
         items,
@@ -137,8 +145,9 @@ export function ItemTable({
     });
     const { getCover, loadCovers, clearCovers } = useCoverImages();
     const [deleteTarget, setDeleteTarget] = useState<Item | null>(null);
+    const [scrollMargin, setScrollMargin] = useState(0);
 
-    const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const listRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         onTotalChange?.(total);
@@ -148,10 +157,34 @@ export function ItemTable({
         clearCovers();
     }, [collectionId, sortField, sortOrder, filterTitle]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    useLayoutEffect(() => {
+        const listEl = listRef.current;
+        const mainEl = document.getElementById("main-content");
+        if (!listEl || !mainEl) return;
+
+        const updateMargin = () => {
+            const nextMargin =
+                listEl.getBoundingClientRect().top -
+                mainEl.getBoundingClientRect().top +
+                mainEl.scrollTop;
+            setScrollMargin((prev) =>
+                Math.abs(prev - nextMargin) > 1 ? nextMargin : prev,
+            );
+        };
+
+        updateMargin();
+
+        const observer = new ResizeObserver(updateMargin);
+        observer.observe(listEl);
+        observer.observe(mainEl);
+        return () => observer.disconnect();
+    }, [items.length]);
+
     const rowVirtualizer = useVirtualizer({
         count: items.length,
-        getScrollElement: () => scrollContainerRef.current,
+        getScrollElement: () => document.getElementById("main-content"),
         estimateSize: () => ROW_HEIGHT,
+        scrollMargin,
         overscan: 10,
     });
 
@@ -169,7 +202,7 @@ export function ItemTable({
     }, [virtualItems, items.length, hasMore, isFetchingMore, loadMore]);
 
     useEffect(() => {
-        if (virtualItems.length === 0) return;
+        if (!showItemCovers || virtualItems.length === 0) return;
 
         const visibleIds = virtualItems
             .map((vRow) => items[vRow.index]?.id)
@@ -178,7 +211,7 @@ export function ItemTable({
         if (visibleIds.length > 0) {
             loadCovers(visibleIds);
         }
-    }, [virtualItems, items, loadCovers]);
+    }, [showItemCovers, virtualItems, items, loadCovers]);
 
     const handleSort = (field: SortField, order: SortOrder) => {
         onSortChange?.(field, order);
@@ -188,17 +221,19 @@ export function ItemTable({
 
     if (isLoading && items.length === 0) {
         return (
-            <div className="overflow-hidden rounded-xl border border-border/40 bg-card shadow-sm">
-                <div className="border-b border-border/60 bg-muted/20 px-4 py-3">
-                    <div className="h-3 w-24 rounded-md bg-muted/30 animate-shimmer" />
+            <div className="overflow-hidden rounded-xl border border-border/70 bg-panel">
+                <div className="border-b border-border/70 bg-card/70 px-4 py-3">
+                    <div className="h-3 w-24 rounded-md bg-input-surface animate-shimmer" />
                 </div>
-                <div className="divide-y divide-border/30">
+                <div className="divide-y divide-border/40">
                     {[1, 2, 3, 4, 5].map((i) => (
                         <div key={i} className="flex items-center gap-4 px-4 py-3.5" style={{ animationDelay: `${i * 60}ms` }}>
-                            <div className="size-8 shrink-0 rounded-lg bg-muted/20 animate-shimmer" />
-                            <div className="h-3.5 flex-1 rounded-md bg-muted/20 animate-shimmer" />
-                            <div className="hidden h-3.5 w-20 rounded-md bg-muted/15 animate-shimmer sm:block" />
-                            <div className="hidden h-3.5 w-20 rounded-md bg-muted/15 animate-shimmer sm:block" />
+                            {showItemCovers && (
+                                <div className="size-8 shrink-0 rounded-lg bg-input-surface animate-shimmer" />
+                            )}
+                            <div className="h-3.5 flex-1 rounded-md bg-input-surface animate-shimmer" />
+                            <div className="hidden h-3.5 w-20 rounded-md bg-input-surface/70 animate-shimmer sm:block" />
+                            <div className="hidden h-3.5 w-20 rounded-md bg-input-surface/70 animate-shimmer sm:block" />
                         </div>
                     ))}
                 </div>
@@ -241,33 +276,21 @@ export function ItemTable({
 
     if (!isLoading && items.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-                <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-                    <FileText className="size-7 text-muted-foreground" />
-                </div>
-                <div>
-                    <p className="text-sm font-medium text-foreground">
-                        No items yet
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                        Add your first item to this collection.
-                    </p>
-                </div>
-            </div>
+            <CollectionEmptyState
+                attributes={attributes}
+                onAddItem={onAddItem}
+                onManageFields={onManageFields}
+            />
         );
     }
 
-    return (
-        <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-                <p className="text-xs text-muted-foreground">
-                    {items.length.toLocaleString()} of {total.toLocaleString()} items loaded
-                </p>
-            </div>
+    const activeScrollMargin = rowVirtualizer.options.scrollMargin ?? 0;
 
-            <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm">
-                <div className="flex items-center border-b border-border/60 bg-muted/30 px-4 py-2.5">
-                    <span className="w-10 shrink-0" />
+    return (
+        <div className="flex flex-col gap-3 pb-8">
+            <div className="overflow-hidden rounded-xl border border-border/70 bg-panel">
+                <div className="flex items-center border-b border-border/70 bg-card/70 px-4 py-2.5">
+                    {showItemCovers && <span className="w-11 shrink-0" />}
                     <div className="flex-1">
                         <SortableHeader
                             label="Title"
@@ -298,11 +321,7 @@ export function ItemTable({
                     <span className="w-16" />
                 </div>
 
-                <div
-                    ref={scrollContainerRef}
-                    className="overflow-y-auto"
-                    style={{ maxHeight: "calc(100vh - 320px)" }}
-                >
+                <div ref={listRef}>
                     <div
                         style={{
                             height: `${rowVirtualizer.getTotalSize()}px`,
@@ -314,33 +333,38 @@ export function ItemTable({
                             const item = items[virtualRow.index];
                             if (!item) return null;
 
-                            const cover = getCover(item.id);
-                            const thumbUrl = getThumbnailUrl(cover);
+                            const cover = showItemCovers
+                                ? getCover(item.id)
+                                : null;
+                            const thumbUrl = showItemCovers
+                                ? getThumbnailUrl(cover)
+                                : null;
 
                             return (
                                 <div
                                     key={item.id}
-                                    className="group absolute left-0 flex w-full cursor-pointer items-center border-b border-border/30 px-4 transition-all duration-200 hover:bg-accent/30"
+                                    className="group absolute left-0 flex w-full cursor-pointer items-center border-b border-border/40 px-4 transition-colors duration-150 hover:bg-card"
                                     style={{
                                         height: `${virtualRow.size}px`,
-                                        transform: `translateY(${virtualRow.start}px)`,
+                                        transform: `translateY(${virtualRow.start - activeScrollMargin}px)`,
                                     }}
                                     onClick={() => selectItem(item.id)}
                                 >
-                                    <span className="absolute left-0 top-1/2 h-6 w-[2px] -translate-y-1/2 rounded-full bg-primary opacity-0 transition-all duration-200 group-hover:opacity-100" />
-                                    <div className="mr-3 flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/30">
-                                        {thumbUrl ? (
-                                            <img
-                                                src={thumbUrl}
-                                                alt=""
-                                                className="size-8 rounded-lg object-cover transition-transform duration-300 group-hover:scale-110"
-                                                draggable={false}
-                                                loading="lazy"
-                                            />
-                                        ) : (
-                                            <ImageIcon className="size-3.5 text-muted-foreground/30" />
-                                        )}
-                                    </div>
+                                    {showItemCovers && (
+                                        <div className="mr-3 flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-input-surface">
+                                            {thumbUrl ? (
+                                                <img
+                                                    src={thumbUrl}
+                                                    alt=""
+                                                    className="size-8 rounded-lg object-cover"
+                                                    draggable={false}
+                                                    loading="lazy"
+                                                />
+                                            ) : (
+                                                <ImageIcon className="size-3.5 text-muted-foreground/50" />
+                                            )}
+                                        </div>
+                                    )}
 
                                     <span className="flex-1 truncate text-sm font-semibold text-foreground group-hover:text-primary/90 transition-colors duration-200">
                                         {item.title}

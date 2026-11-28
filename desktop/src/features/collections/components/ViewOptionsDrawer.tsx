@@ -1,20 +1,24 @@
 /**
- * ViewOptionsDrawer — Drawer (Sheet) for per-collection view mode, custom card dimensions (width/height),
- * information display controls, and sorting options.
+ * ViewOptionsDrawer — Right-side drawer for configuring per-collection
+ * Layout Mode, Card Appearance, and Card Information.
+ * Sorting belongs strictly to CollectionToolbar.
  */
+import { useEffect, useState } from "react";
 import {
-    ArrowDownAZ,
-    Calendar,
-    CalendarClock,
     Check,
+    ChevronDown,
+    ChevronUp,
     LayoutGrid,
-    List,
+    Lock,
     RotateCcw,
     SlidersHorizontal,
-    Sparkles,
+    Table2,
+    Unlock,
+    X,
 } from "lucide-react";
 import {
     Sheet,
+    SheetClose,
     SheetContent,
     SheetDescription,
     SheetFooter,
@@ -24,55 +28,57 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { SortField, SortOrder } from "@/core/types/common";
-import type { CardAspectPreset, ViewMode } from "../types";
+import {
+    ASPECT_RATIO_OPTIONS,
+    CARD_HEIGHT_BOUNDS,
+    CARD_WIDTH_BOUNDS,
+    LAYOUT_MODE_OPTIONS,
+    getDefaultVisibleAttributeKeys,
+    isCardDisplayableAttribute,
+} from "../constants/viewOptionsConfig";
+import type { Attribute, CardAspectPreset, ViewMode } from "../types";
+import { SelectionCard } from "./view-options/SelectionCard";
+import { DimensionSliderInput } from "./view-options/DimensionSliderInput";
+import { CardAttributePicker } from "./view-options/CardAttributePicker";
 
 interface ViewOptionsDrawerProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     viewMode: ViewMode;
     onViewModeChange: (mode: ViewMode) => void;
-    cardSize?: "SMALL" | "MEDIUM" | "LARGE";
-    onCardSizeChange?: (size: "SMALL" | "MEDIUM" | "LARGE") => void;
     cardWidth: number;
     onCardWidthChange: (w: number) => void;
     cardHeight: number;
     onCardHeightChange: (h: number) => void;
     aspectPreset: CardAspectPreset;
     onAspectPresetChange: (preset: CardAspectPreset) => void;
+    lockAspectRatio: boolean;
+    onLockAspectRatioChange: (locked: boolean) => void;
     showTitleOnCard: boolean;
     onShowTitleOnCardChange: (show: boolean) => void;
     showPropertiesOnCard: boolean;
-    onShowPropertiesOnCardChange: (show: boolean) => void;
+    onShowPropertiesOnCardChange: (
+        show: boolean,
+        fallbackAttributes?: Attribute[],
+    ) => void;
     showDateOnCard: boolean;
     onShowDateOnCardChange: (show: boolean) => void;
-    sortField: SortField;
-    sortOrder: SortOrder;
-    onSortChange: (field: SortField, order: SortOrder) => void;
-    onResetDefaults?: () => void;
+    attributes: Attribute[];
+    visibleCardAttributeKeys: string[] | undefined;
+    onVisibleCardAttributeKeysChange: (keys: string[]) => void;
+    isAtDefaults: boolean;
+    onResetDefaults: () => void;
+    onManageFields?: () => void;
 }
 
-const ASPECT_PRESETS: { value: CardAspectPreset; label: string; ratio: string }[] = [
-    { value: "poster", label: "Poster", ratio: "2:3" },
-    { value: "book", label: "Book", ratio: "3:4" },
-    { value: "square", label: "Square", ratio: "1:1" },
-    { value: "landscape", label: "Landscape", ratio: "16:10" },
-    { value: "video", label: "Video", ratio: "16:9" },
-    { value: "custom", label: "Custom", ratio: "Free" },
-];
-
-const SORT_FIELD_OPTIONS: {
-    field: SortField;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-}[] = [
-    { field: "title", label: "Title", icon: ArrowDownAZ },
-    { field: "created_at", label: "Date created", icon: Calendar },
-    { field: "updated_at", label: "Last updated", icon: CalendarClock },
-];
+const LAYOUT_MODE_ICONS: Record<
+    ViewMode,
+    React.ComponentType<{ className?: string }>
+> = {
+    table: Table2,
+    grid: LayoutGrid,
+};
 
 export function ViewOptionsDrawer({
     open,
@@ -85,361 +91,451 @@ export function ViewOptionsDrawer({
     onCardHeightChange,
     aspectPreset,
     onAspectPresetChange,
+    lockAspectRatio,
+    onLockAspectRatioChange,
     showTitleOnCard,
     onShowTitleOnCardChange,
     showPropertiesOnCard,
     onShowPropertiesOnCardChange,
     showDateOnCard,
     onShowDateOnCardChange,
-    sortField,
-    sortOrder,
-    onSortChange,
+    attributes,
+    visibleCardAttributeKeys,
+    onVisibleCardAttributeKeysChange,
+    isAtDefaults,
     onResetDefaults,
+    onManageFields,
 }: ViewOptionsDrawerProps) {
+    const [configureFieldsOpen, setConfigureFieldsOpen] = useState(false);
+    const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+    useEffect(() => {
+        if (!open) {
+            setConfirmResetOpen(false);
+            setConfigureFieldsOpen(false);
+        }
+    }, [open]);
+
+    useEffect(() => {
+        if (!showPropertiesOnCard) {
+            setConfigureFieldsOpen(false);
+        }
+    }, [showPropertiesOnCard]);
+
+    const supportedAttributes = attributes.filter(isCardDisplayableAttribute);
+    const effectiveSelectedKeys =
+        visibleCardAttributeKeys !== undefined
+            ? visibleCardAttributeKeys
+            : getDefaultVisibleAttributeKeys(attributes, 2);
+    const selectedFieldCount = supportedAttributes.filter((attr) =>
+        effectiveSelectedKeys.includes(attr.key),
+    ).length;
+
+    const isFixedRatio = aspectPreset !== "custom";
+
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent side="right" className="flex flex-col gap-0 p-0 sm:max-w-md overflow-hidden">
-                <SheetHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
-                    <div className="flex items-center gap-2.5">
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                            <SlidersHorizontal className="size-4" />
+            <SheetContent
+                side="right"
+                showCloseButton={false}
+                className="flex h-full w-full max-w-none flex-col gap-0 overflow-hidden border-l border-border bg-panel p-0 sm:inset-y-0 sm:right-0 sm:left-auto sm:w-[380px] sm:max-w-[55vw] lg:w-[400px] lg:min-w-[360px] lg:max-w-[440px]"
+            >
+                {/* ═══ Fixed Header ═══ */}
+                <SheetHeader className="shrink-0 border-b border-border/70 px-6 py-4">
+                    <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-card text-primary">
+                                <SlidersHorizontal className="size-4" />
+                            </div>
+                            <div className="space-y-0.5">
+                                <SheetTitle className="text-sm font-semibold text-foreground">
+                                    View & Display Options
+                                </SheetTitle>
+                                <SheetDescription className="text-xs leading-snug text-muted-foreground">
+                                    Configure layout mode, card appearance, and visible metadata.
+                                </SheetDescription>
+                            </div>
                         </div>
-                        <div>
-                            <SheetTitle className="text-base font-semibold">View & Display Options</SheetTitle>
-                            <SheetDescription className="text-xs">
-                                Customize layout mode, card dimensions, metadata display, and sorting.
-                            </SheetDescription>
-                        </div>
+
+                        <SheetClose asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label="Close View & Display Options"
+                                className="shrink-0 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+                            >
+                                <X className="size-4" />
+                            </Button>
+                        </SheetClose>
                     </div>
                 </SheetHeader>
 
-                <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                    {/* ═══ 1. VIEW MODE ═══ */}
-                    <div className="space-y-3">
-                        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Layout mode
-                        </Label>
+                {/* ═══ Independently Scrollable Content ═══ */}
+                <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+                    {/* 1. Layout Mode */}
+                    <section className="space-y-3">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            Layout Mode
+                        </h3>
                         <div className="grid grid-cols-2 gap-3">
-                            <button
-                                type="button"
-                                onClick={() => onViewModeChange("list")}
-                                className={cn(
-                                    "flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition-all cursor-pointer",
-                                    viewMode === "list"
-                                        ? "border-primary bg-primary/10 text-primary shadow-sm ring-1 ring-primary/30"
-                                        : "border-border bg-card hover:border-primary/40 hover:bg-muted/30 text-muted-foreground",
-                                )}
-                            >
-                                <div className="flex w-full items-center justify-between">
-                                    <div
-                                        className={cn(
-                                            "flex size-8 items-center justify-center rounded-lg",
-                                            viewMode === "list"
-                                                ? "bg-primary/20 text-primary"
-                                                : "bg-muted text-muted-foreground",
-                                        )}
-                                    >
-                                        <List className="size-4" />
-                                    </div>
-                                    {viewMode === "list" && <Check className="size-4 text-primary" />}
-                                </div>
-                                <div>
-                                    <div
-                                        className={cn(
-                                            "text-xs font-semibold",
-                                            viewMode === "list" ? "text-foreground" : "",
-                                        )}
-                                    >
-                                        List view
-                                    </div>
-                                    <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                                        Tabular view with full details
-                                    </p>
-                                </div>
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() => onViewModeChange("grid")}
-                                className={cn(
-                                    "flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition-all cursor-pointer",
-                                    viewMode === "grid"
-                                        ? "border-primary bg-primary/10 text-primary shadow-sm ring-1 ring-primary/30"
-                                        : "border-border bg-card hover:border-primary/40 hover:bg-muted/30 text-muted-foreground",
-                                )}
-                            >
-                                <div className="flex w-full items-center justify-between">
-                                    <div
-                                        className={cn(
-                                            "flex size-8 items-center justify-center rounded-lg",
-                                            viewMode === "grid"
-                                                ? "bg-primary/20 text-primary"
-                                                : "bg-muted text-muted-foreground",
-                                        )}
-                                    >
-                                        <LayoutGrid className="size-4" />
-                                    </div>
-                                    {viewMode === "grid" && <Check className="size-4 text-primary" />}
-                                </div>
-                                <div>
-                                    <div
-                                        className={cn(
-                                            "text-xs font-semibold",
-                                            viewMode === "grid" ? "text-foreground" : "",
-                                        )}
-                                    >
-                                        Grid view
-                                    </div>
-                                    <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                                        Visual cards with cover art
-                                    </p>
-                                </div>
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* ═══ 2. GRID CUSTOMIZATION ═══ */}
-                    {viewMode === "grid" && (
-                        <div className="space-y-5 rounded-xl border border-border/80 bg-muted/20 p-4 animate-fade-in-up">
-                            <div className="flex items-center justify-between">
-                                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Card Dimensions & Ratio
-                                </Label>
-                                <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0 bg-background/50">
-                                    {cardWidth} × {cardHeight} px
-                                </Badge>
-                            </div>
-
-                            {/* Aspect ratio presets */}
-                            <div className="space-y-1.5">
-                                <span className="text-xs font-medium text-foreground">Aspect ratio</span>
-                                <div className="grid grid-cols-3 gap-1.5">
-                                    {ASPECT_PRESETS.map((p) => (
-                                        <button
-                                            key={p.value}
-                                            type="button"
-                                            onClick={() => onAspectPresetChange(p.value)}
-                                            className={cn(
-                                                "flex flex-col items-center justify-center rounded-lg border py-2 px-1.5 text-center transition-all cursor-pointer",
-                                                aspectPreset === p.value
-                                                    ? "border-primary bg-primary/10 text-primary font-medium shadow-xs"
-                                                    : "border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted/40",
-                                            )}
-                                        >
-                                            <span className="text-xs font-medium">{p.label}</span>
-                                            <span className="text-[10px] text-muted-foreground opacity-80">{p.ratio}</span>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Custom Width Slider */}
-                            <div className="space-y-1.5">
-                                <div className="flex items-center justify-between text-xs">
-                                    <span className="font-medium text-foreground">Card width</span>
-                                    <span className="font-mono text-muted-foreground">{cardWidth} px</span>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <input
-                                        type="range"
-                                        min={130}
-                                        max={400}
-                                        step={5}
-                                        value={cardWidth}
-                                        onChange={(e) => onCardWidthChange(Number(e.target.value))}
-                                        className="flex-1 accent-primary cursor-pointer h-1.5 bg-border rounded-lg"
-                                    />
-                                    <input
-                                        type="number"
-                                        min={130}
-                                        max={400}
-                                        value={cardWidth}
-                                        onChange={(e) =>
-                                            onCardWidthChange(
-                                                Math.max(130, Math.min(400, Number(e.target.value))),
-                                            )
-                                        }
-                                        className="w-16 rounded-md border border-input bg-background px-2 py-1 text-center font-mono text-xs"
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Custom Height Slider */}
-                            <div className="space-y-1.5">
-                                <div className="flex items-center justify-between text-xs">
-                                    <span className="font-medium text-foreground">Cover height</span>
-                                    <span className="font-mono text-muted-foreground">{cardHeight} px</span>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <input
-                                        type="range"
-                                        min={120}
-                                        max={550}
-                                        step={5}
-                                        value={cardHeight}
-                                        onChange={(e) => onCardHeightChange(Number(e.target.value))}
-                                        className="flex-1 accent-primary cursor-pointer h-1.5 bg-border rounded-lg"
-                                    />
-                                    <input
-                                        type="number"
-                                        min={120}
-                                        max={550}
-                                        value={cardHeight}
-                                        onChange={(e) =>
-                                            onCardHeightChange(
-                                                Math.max(120, Math.min(550, Number(e.target.value))),
-                                            )
-                                        }
-                                        className="w-16 rounded-md border border-input bg-background px-2 py-1 text-center font-mono text-xs"
-                                    />
-                                </div>
-                            </div>
-
-                            <Separator className="bg-border/60" />
-
-                            {/* ═══ INFORMATION DISPLAY ON CARD ═══ */}
-                            <div className="space-y-3">
-                                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Information on Card
-                                </Label>
-
-                                <div className="flex items-center justify-between">
-                                    <div className="space-y-0.5 pr-2">
-                                        <Label htmlFor="show-title-card" className="text-xs font-medium text-foreground cursor-pointer">
-                                            Show Title
-                                        </Label>
-                                        <p className="text-[11px] text-muted-foreground leading-snug">
-                                            Display title section below cover
-                                        </p>
-                                    </div>
-                                    <Switch
-                                        id="show-title-card"
-                                        checked={showTitleOnCard}
-                                        onCheckedChange={onShowTitleOnCardChange}
-                                    />
-                                </div>
-
-                                <div className="flex items-center justify-between">
-                                    <div className="space-y-0.5 pr-2">
-                                        <Label htmlFor="show-props-card" className="text-xs font-medium text-foreground cursor-pointer">
-                                            Show Metadata & Tags
-                                        </Label>
-                                        <p className="text-[11px] text-muted-foreground leading-snug">
-                                            Show custom fields like rating, genre, tags on cards
-                                        </p>
-                                    </div>
-                                    <Switch
-                                        id="show-props-card"
-                                        checked={showPropertiesOnCard}
-                                        onCheckedChange={onShowPropertiesOnCardChange}
-                                    />
-                                </div>
-
-                                <div className="flex items-center justify-between">
-                                    <div className="space-y-0.5 pr-2">
-                                        <Label htmlFor="show-date-card" className="text-xs font-medium text-foreground cursor-pointer">
-                                            Show Date
-                                        </Label>
-                                        <p className="text-[11px] text-muted-foreground leading-snug">
-                                            Display last updated date timestamp
-                                        </p>
-                                    </div>
-                                    <Switch
-                                        id="show-date-card"
-                                        checked={showDateOnCard}
-                                        onCheckedChange={onShowDateOnCardChange}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    <Separator />
-
-                    {/* ═══ 3. SORTING ═══ */}
-                    <div className="space-y-3">
-                        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Sort by
-                        </Label>
-
-                        <div className="space-y-1.5">
-                            {SORT_FIELD_OPTIONS.map((option) => {
-                                const Icon = option.icon;
-                                const isSelected = sortField === option.field;
+                            {LAYOUT_MODE_OPTIONS.map((option) => {
+                                const Icon = LAYOUT_MODE_ICONS[option.value];
+                                const isSelected = viewMode === option.value;
                                 return (
-                                    <button
-                                        key={option.field}
-                                        type="button"
-                                        onClick={() => onSortChange(option.field, sortOrder)}
-                                        className={cn(
-                                            "flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-xs transition-all cursor-pointer",
-                                            isSelected
-                                                ? "border-primary/50 bg-primary/5 font-medium text-foreground"
-                                                : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/40",
-                                        )}
+                                    <SelectionCard
+                                        key={option.value}
+                                        selected={isSelected}
+                                        onClick={() =>
+                                            onViewModeChange(option.value)
+                                        }
+                                        className="flex-col items-start gap-2.5"
                                     >
-                                        <div className="flex items-center gap-2.5">
-                                            <Icon className={cn("size-4", isSelected ? "text-primary" : "text-muted-foreground")} />
-                                            <span>{option.label}</span>
+                                        <div className="flex w-full items-center justify-between">
+                                            <div
+                                                className={cn(
+                                                    "flex size-8 items-center justify-center rounded-lg",
+                                                    isSelected
+                                                        ? "bg-primary/20 text-primary"
+                                                        : "bg-input-surface text-muted-foreground",
+                                                )}
+                                            >
+                                                <Icon className="size-4" />
+                                            </div>
+                                            {isSelected && (
+                                                <span className="flex size-5 items-center justify-center rounded-full bg-primary/20 text-primary">
+                                                    <Check className="size-3" />
+                                                </span>
+                                            )}
                                         </div>
-                                        {isSelected && <Check className="size-4 text-primary" />}
-                                    </button>
+                                        <div>
+                                            <div
+                                                className={cn(
+                                                    "text-xs font-semibold",
+                                                    isSelected
+                                                        ? "text-foreground"
+                                                        : "text-foreground/90",
+                                                )}
+                                            >
+                                                {option.label}
+                                            </div>
+                                            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                                                {option.description}
+                                            </p>
+                                        </div>
+                                    </SelectionCard>
                                 );
                             })}
                         </div>
+                    </section>
 
-                        <div className="pt-2 space-y-2">
-                            <span className="text-xs font-medium text-foreground">Sort order</span>
-                            <div className="grid grid-cols-2 gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => onSortChange(sortField, "ASC")}
-                                    className={cn(
-                                        "flex items-center justify-center gap-2 rounded-lg border py-2 px-3 text-xs transition-all cursor-pointer",
-                                        sortOrder === "ASC"
-                                            ? "border-primary bg-primary/10 text-primary font-medium shadow-xs"
-                                            : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/40",
-                                    )}
-                                >
-                                    <Sparkles className="size-3.5" />
-                                    <span>Ascending</span>
-                                    <span className="text-[10px] text-muted-foreground">(A→Z, Oldest)</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => onSortChange(sortField, "DESC")}
-                                    className={cn(
-                                        "flex items-center justify-center gap-2 rounded-lg border py-2 px-3 text-xs transition-all cursor-pointer",
-                                        sortOrder === "DESC"
-                                            ? "border-primary bg-primary/10 text-primary font-medium shadow-xs"
-                                            : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/40",
-                                    )}
-                                >
-                                    <Sparkles className="size-3.5" />
-                                    <span>Descending</span>
-                                    <span className="text-[10px] text-muted-foreground">(Z→A, Newest)</span>
-                                </button>
-                            </div>
+                    {viewMode === "table" ? (
+                        <div className="rounded-xl border border-border/60 bg-card p-4">
+                            <p className="text-xs font-medium text-foreground">
+                                Table layout active
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                                Items are shown in structured rows with cover thumbnails and timestamps. Switch to Grid View to customize card appearance and metadata.
+                            </p>
                         </div>
-                    </div>
+                    ) : (
+                        <>
+                            {/* 2. Card Appearance */}
+                            <section className="space-y-4 rounded-xl border border-border/70 bg-card/60 p-4">
+                                <div className="flex items-center justify-between gap-2">
+                                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                        Card Appearance
+                                    </h3>
+                                    <span className="rounded-md border border-border/70 bg-input-surface px-2 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                                        {cardWidth} × {cardHeight} px
+                                    </span>
+                                </div>
+
+                                {/* Aspect Ratio Selection Cards */}
+                                <div className="space-y-2">
+                                    <span className="text-xs font-medium text-foreground">
+                                        Aspect Ratio
+                                    </span>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        {ASPECT_RATIO_OPTIONS.map((option) => {
+                                            const isSelected =
+                                                aspectPreset === option.value;
+                                            return (
+                                                <SelectionCard
+                                                    key={option.value}
+                                                    compact
+                                                    selected={isSelected}
+                                                    onClick={() =>
+                                                        onAspectPresetChange(
+                                                            option.value,
+                                                        )
+                                                    }
+                                                    className="flex-col items-center justify-between gap-2 text-center"
+                                                >
+                                                    <div className="flex h-7 items-center justify-center">
+                                                        <span
+                                                            aria-hidden
+                                                            className={cn(
+                                                                "rounded-[3px] border transition-colors",
+                                                                option.previewClassName,
+                                                                isSelected
+                                                                    ? "border-primary bg-primary/20"
+                                                                    : "border-muted-foreground/50 bg-input-surface",
+                                                            )}
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <div className="text-xs font-medium text-foreground">
+                                                            {option.label}
+                                                        </div>
+                                                        <div className="text-[10px] text-muted-foreground">
+                                                            {option.ratioLabel}
+                                                        </div>
+                                                    </div>
+                                                </SelectionCard>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Card Dimensions */}
+                                <div className="space-y-4 border-t border-border/60 pt-4">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-medium text-foreground">
+                                            Card Dimensions
+                                        </span>
+                                        <button
+                                            type="button"
+                                            aria-pressed={lockAspectRatio}
+                                            onClick={() =>
+                                                onLockAspectRatioChange(
+                                                    !lockAspectRatio,
+                                                )
+                                            }
+                                            className={cn(
+                                                "inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
+                                                lockAspectRatio
+                                                    ? "border-primary/50 bg-primary/10 text-primary"
+                                                    : "border-border/70 bg-input-surface text-muted-foreground hover:text-foreground",
+                                            )}
+                                        >
+                                            {lockAspectRatio ? (
+                                                <Lock className="size-3" />
+                                            ) : (
+                                                <Unlock className="size-3" />
+                                            )}
+                                            <span>
+                                                {lockAspectRatio
+                                                    ? "Ratio locked"
+                                                    : "Lock ratio"}
+                                            </span>
+                                        </button>
+                                    </div>
+
+                                    <DimensionSliderInput
+                                        id="view-card-width"
+                                        label="Card Width"
+                                        value={cardWidth}
+                                        min={CARD_WIDTH_BOUNDS.min}
+                                        max={CARD_WIDTH_BOUNDS.max}
+                                        step={CARD_WIDTH_BOUNDS.step}
+                                        onChange={onCardWidthChange}
+                                    />
+
+                                    <DimensionSliderInput
+                                        id="view-cover-height"
+                                        label="Cover Height"
+                                        value={cardHeight}
+                                        min={CARD_HEIGHT_BOUNDS.min}
+                                        max={CARD_HEIGHT_BOUNDS.max}
+                                        step={CARD_HEIGHT_BOUNDS.step}
+                                        disabled={isFixedRatio}
+                                        autoHint={
+                                            isFixedRatio ? "Auto" : undefined
+                                        }
+                                        onChange={onCardHeightChange}
+                                    />
+                                </div>
+                            </section>
+
+                            {/* 3. Card Information */}
+                            <section className="space-y-3 rounded-xl border border-border/70 bg-card/60 p-4">
+                                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                    Card Information
+                                </h3>
+
+                                <div className="space-y-3.5">
+                                    <div className="flex items-center justify-between gap-3">
+                                        <div className="space-y-0.5">
+                                            <Label
+                                                htmlFor="show-title-card"
+                                                className="cursor-pointer text-xs font-medium text-foreground"
+                                            >
+                                                Show Title
+                                            </Label>
+                                            <p className="text-[11px] leading-snug text-muted-foreground">
+                                                Display item title below cover
+                                            </p>
+                                        </div>
+                                        <Switch
+                                            id="show-title-card"
+                                            checked={showTitleOnCard}
+                                            onCheckedChange={
+                                                onShowTitleOnCardChange
+                                            }
+                                        />
+                                    </div>
+
+                                    <div className="space-y-2.5 border-t border-border/50 pt-3">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <div className="space-y-0.5">
+                                                <Label
+                                                    htmlFor="show-props-card"
+                                                    className="cursor-pointer text-xs font-medium text-foreground"
+                                                >
+                                                    Show Metadata & Tags
+                                                </Label>
+                                                <p className="text-[11px] leading-snug text-muted-foreground">
+                                                    Display selected attributes on cards
+                                                </p>
+                                            </div>
+                                            <Switch
+                                                id="show-props-card"
+                                                checked={showPropertiesOnCard}
+                                                onCheckedChange={(checked) =>
+                                                    onShowPropertiesOnCardChange(
+                                                        checked,
+                                                        attributes,
+                                                    )
+                                                }
+                                            />
+                                        </div>
+
+                                        {showPropertiesOnCard && (
+                                            <div className="space-y-2">
+                                                <div className="flex items-center justify-between rounded-lg bg-input-surface/70 px-3 py-1.5">
+                                                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                                                        {selectedFieldCount}{" "}
+                                                        {selectedFieldCount === 1
+                                                            ? "attribute"
+                                                            : "attributes"}{" "}
+                                                        shown
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setConfigureFieldsOpen(
+                                                                (prev) => !prev,
+                                                            )
+                                                        }
+                                                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline"
+                                                    >
+                                                        <span>Configure</span>
+                                                        {configureFieldsOpen ? (
+                                                            <ChevronUp className="size-3.5" />
+                                                        ) : (
+                                                            <ChevronDown className="size-3.5" />
+                                                        )}
+                                                    </button>
+                                                </div>
+
+                                                {configureFieldsOpen && (
+                                                    <CardAttributePicker
+                                                        attributes={attributes}
+                                                        selectedKeys={
+                                                            effectiveSelectedKeys
+                                                        }
+                                                        onChange={
+                                                            onVisibleCardAttributeKeysChange
+                                                        }
+                                                        onManageFields={() => {
+                                                            onOpenChange(false);
+                                                            onManageFields?.();
+                                                        }}
+                                                    />
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-3 border-t border-border/50 pt-3">
+                                        <div className="space-y-0.5">
+                                            <Label
+                                                htmlFor="show-date-card"
+                                                className="cursor-pointer text-xs font-medium text-foreground"
+                                            >
+                                                Show Date
+                                            </Label>
+                                            <p className="text-[11px] leading-snug text-muted-foreground">
+                                                Display Date Updated timestamp
+                                            </p>
+                                        </div>
+                                        <Switch
+                                            id="show-date-card"
+                                            checked={showDateOnCard}
+                                            onCheckedChange={
+                                                onShowDateOnCardChange
+                                            }
+                                        />
+                                    </div>
+                                </div>
+                            </section>
+                        </>
+                    )}
                 </div>
 
-                <SheetFooter className="p-4 bg-muted/20 border-t border-border/50">
-                    <div className="flex w-full items-center justify-between">
-                        {onResetDefaults ? (
-                            <Button
-                                variant="ghost"
-                                size="xs"
-                                onClick={onResetDefaults}
-                                className="gap-1 text-xs text-muted-foreground hover:text-foreground"
-                            >
-                                <RotateCcw className="size-3" />
-                                Reset to defaults
-                            </Button>
+                {/* ═══ Fixed Footer ═══ */}
+                <SheetFooter className="shrink-0 border-t border-border/70 bg-panel px-6 py-4">
+                    <div className="flex w-full items-center justify-between gap-3">
+                        {confirmResetOpen ? (
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        onResetDefaults();
+                                        setConfirmResetOpen(false);
+                                    }}
+                                    className="cursor-pointer text-xs font-medium text-primary hover:underline"
+                                >
+                                    Confirm reset
+                                </button>
+                                <span
+                                    aria-hidden
+                                    className="text-xs text-disabled-foreground"
+                                >
+                                    ·
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmResetOpen(false)}
+                                    className="cursor-pointer text-xs text-muted-foreground hover:text-foreground"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
                         ) : (
-                            <div />
+                            <button
+                                type="button"
+                                disabled={isAtDefaults}
+                                onClick={() => setConfirmResetOpen(true)}
+                                className={cn(
+                                    "inline-flex items-center gap-1.5 text-xs font-medium transition-colors",
+                                    isAtDefaults
+                                        ? "cursor-not-allowed text-disabled-foreground"
+                                        : "cursor-pointer text-muted-foreground hover:text-foreground",
+                                )}
+                            >
+                                <RotateCcw className="size-3.5" />
+                                <span>Reset to defaults</span>
+                            </button>
                         )}
-                        <Button size="sm" onClick={() => onOpenChange(false)}>
+
+                        <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => onOpenChange(false)}
+                            className="h-9 rounded-lg px-4"
+                        >
                             Done
                         </Button>
                     </div>

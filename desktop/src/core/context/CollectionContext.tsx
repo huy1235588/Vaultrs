@@ -26,7 +26,7 @@ export type CollectionSubView = "items" | "fields" | "settings";
 export interface CreateCollectionDraft {
     initialName?: string;
     initialIcon?: string;
-    initialViewMode?: "LIST" | "GRID";
+    initialViewMode?: "TABLE" | "GRID";
     initialGradient?: string;
     initialAspectPreset?: CardAspectPreset;
 }
@@ -37,6 +37,7 @@ interface CollectionState {
     activeSubView: CollectionSubView;
     isCreatingCollection: boolean;
     createDraft: CreateCollectionDraft | null;
+    isCollectionBannerVisible: boolean;
     loading: boolean;
     error: string | null;
     attributes: Attribute[];
@@ -47,6 +48,7 @@ interface CollectionActions {
     loadCollections: (silent?: boolean) => Promise<void>;
     selectCollection: (id: number | null, subView?: CollectionSubView) => void;
     setActiveSubView: (view: CollectionSubView) => void;
+    setIsCollectionBannerVisible: (visible: boolean) => void;
     openCreateCollection: (draft?: CreateCollectionDraft) => void;
     closeCreateCollection: () => void;
     addCollection: (dto: CreateCollectionDto) => Promise<Collection>;
@@ -73,14 +75,22 @@ export function CollectionProvider({
     const [collections, setCollections] = useState<Collection[]>([]);
     const [selectedCollection, setSelectedCollection] =
         useState<Collection | null>(null);
-    const [activeSubView, setActiveSubView] = useState<CollectionSubView>("items");
+    const [activeSubView, setActiveSubViewState] =
+        useState<CollectionSubView>("items");
     const [isCreatingCollection, setIsCreatingCollection] = useState(false);
     const [createDraft, setCreateDraft] =
         useState<CreateCollectionDraft | null>(null);
+    const [isCollectionBannerVisible, setIsCollectionBannerVisible] =
+        useState(true);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attributes, setAttributes] = useState<Attribute[]>([]);
     const [attributesLoading, setAttributesLoading] = useState(false);
+
+    const setActiveSubView = useCallback((view: CollectionSubView) => {
+        setActiveSubViewState(view);
+        setIsCollectionBannerVisible(true);
+    }, []);
 
     const openCreateCollection = useCallback(
         (draft?: CreateCollectionDraft) => {
@@ -122,14 +132,15 @@ export function CollectionProvider({
         (id: number | null, subView: CollectionSubView = "items") => {
             setIsCreatingCollection(false);
             setCreateDraft(null);
+            setIsCollectionBannerVisible(true);
             if (id === null) {
                 setSelectedCollection(null);
-                setActiveSubView("items");
+                setActiveSubViewState("items");
                 return;
             }
             const found = collections.find((c) => c.id === id) ?? null;
             setSelectedCollection(found);
-            setActiveSubView(subView);
+            setActiveSubViewState(subView);
         },
         [collections],
     );
@@ -142,8 +153,9 @@ export function CollectionProvider({
             const nextSelected = data.find((c) => c.id === created.id) ?? created;
             setIsCreatingCollection(false);
             setCreateDraft(null);
+            setIsCollectionBannerVisible(true);
             setSelectedCollection(nextSelected);
-            setActiveSubView("items");
+            setActiveSubViewState("items");
             return nextSelected;
         },
         [],
@@ -232,6 +244,7 @@ export function CollectionProvider({
             activeSubView,
             isCreatingCollection,
             createDraft,
+            isCollectionBannerVisible,
             loading,
             error,
             attributes,
@@ -239,6 +252,7 @@ export function CollectionProvider({
             loadCollections,
             selectCollection,
             setActiveSubView,
+            setIsCollectionBannerVisible,
             openCreateCollection,
             closeCreateCollection,
             addCollection,
@@ -255,6 +269,7 @@ export function CollectionProvider({
             activeSubView,
             isCreatingCollection,
             createDraft,
+            isCollectionBannerVisible,
             loading,
             error,
             attributes,

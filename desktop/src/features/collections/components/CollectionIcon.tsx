@@ -63,7 +63,7 @@ export function CollectionIcon({
         return (
             <span
                 className={cn(
-                    "relative inline-flex shrink-0 overflow-hidden bg-muted/40 select-none",
+                    "relative inline-flex shrink-0 overflow-hidden bg-muted/40 select-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-black/25",
                     SIZE_CLASSES[size],
                     className,
                 )}
@@ -74,7 +74,7 @@ export function CollectionIcon({
                     draggable={false}
                     referrerPolicy="no-referrer"
                     style={{ objectPosition: `${ix}% ${iy}%` }}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover brightness-95 contrast-[0.98]"
                 />
             </span>
         );

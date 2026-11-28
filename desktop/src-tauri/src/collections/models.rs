@@ -79,6 +79,8 @@ pub struct CreateCollectionDto {
     pub cover_zoom: Option<i32>,
     pub icon_position_x: Option<i32>,
     pub icon_position_y: Option<i32>,
+    pub default_view_mode: Option<String>,
+    pub card_aspect_ratio: Option<String>,
 }
 
 /// DTO for updating an existing collection.

@@ -5,26 +5,29 @@
    ============================================ */
 
 @theme {
-    /* Colors — Dark theme palette */
-    --color-background: oklch(0.145 0 0);
-    --color-foreground: oklch(0.985 0 0);
-    --color-card: oklch(0.205 0 0);
-    --color-card-foreground: oklch(0.985 0 0);
-    --color-popover: oklch(0.185 0 0);
-    --color-popover-foreground: oklch(0.985 0 0);
-    --color-primary: oklch(0.646 0.222 41.116);
-    --color-primary-foreground: oklch(0.985 0 0);
-    --color-secondary: oklch(0.269 0 0);
-    --color-secondary-foreground: oklch(0.985 0 0);
-    --color-muted: oklch(0.269 0 0);
-    --color-muted-foreground: oklch(0.708 0 0);
-    --color-accent: oklch(0.269 0 0);
-    --color-accent-foreground: oklch(0.985 0 0);
-    --color-border: oklch(0.369 0 0);
-    --color-input: oklch(0.369 0 0);
-    --color-ring: oklch(0.646 0.222 41.116);
+    /* Colors — Dark Neutral media-library palette */
+    --color-background: #0B0B0B;
+    --color-foreground: #F5F5F5;
+    --color-panel: #111111;
+    --color-card: #191919;
+    --color-card-foreground: #F5F5F5;
+    --color-popover: #141414;
+    --color-popover-foreground: #F5F5F5;
+    --color-primary: #F97316;
+    --color-primary-foreground: #FFFFFF;
+    --color-secondary: #202020;
+    --color-secondary-foreground: #F5F5F5;
+    --color-muted: #202020;
+    --color-muted-foreground: #A3A3A3;
+    --color-disabled-foreground: #666666;
+    --color-accent: #262626;
+    --color-accent-foreground: #F5F5F5;
+    --color-border: #353535;
+    --color-input: #353535;
+    --color-input-surface: #202020;
+    --color-ring: #F97316;
     --color-destructive: oklch(0.577 0.245 27.325);
-    --color-destructive-foreground: oklch(0.985 0 0);
+    --color-destructive-foreground: #FFFFFF;
 
     /* Spacing */
     --spacing-sidebar: 16rem;
@@ -278,4 +281,68 @@ body:not(input):not(textarea) {
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     pointer-events: none;
     border-radius: inherit;
+}
+
+/* Custom range slider — Dark Neutral with orange fill track */
+.range-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 9999px;
+    background: linear-gradient(
+        to right,
+        #F97316 0%,
+        #F97316 var(--slider-progress, 0%),
+        #353535 var(--slider-progress, 0%),
+        #353535 100%
+    );
+    outline: none;
+    cursor: pointer;
+}
+
+.range-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: #F97316;
+    border: 2px solid #0B0B0B;
+    transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.range-slider:hover:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.1);
+}
+
+.range-slider:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 2px #0B0B0B, 0 0 0 4px #F97316;
+}
+
+.range-slider:disabled {
+    cursor: not-allowed;
+    background: #353535;
+}
+
+.range-slider:disabled::-webkit-slider-thumb {
+    background: #666666;
+    transform: none;
+}
+
+.range-slider::-moz-range-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: #353535;
+}
+
+.range-slider::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: #F97316;
+    border: 2px solid #0B0B0B;
+}
+
+.range-slider:disabled::-moz-range-thumb {
+    background: #666666;
 }

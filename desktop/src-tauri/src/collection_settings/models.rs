@@ -45,7 +45,7 @@ impl ActiveModelBehavior for ActiveModel {}
 /// Appearance settings — UI layout and display preferences.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppearanceSettings {
-    #[serde(default = "default_view_mode")]
+    #[serde(default = "default_view_mode", deserialize_with = "deserialize_view_mode")]
     pub default_view_mode: String,
     #[serde(default = "default_card_size")]
     pub card_size: String,
@@ -56,7 +56,21 @@ pub struct AppearanceSettings {
 }
 
 fn default_view_mode() -> String {
-    "LIST".to_string()
+    "TABLE".to_string()
+}
+
+fn deserialize_view_mode<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = String::deserialize(deserializer)?;
+    if raw.eq_ignore_ascii_case("GRID") {
+        Ok("GRID".to_string())
+    } else if raw.eq_ignore_ascii_case("TABLE") || raw.eq_ignore_ascii_case("LIST") {
+        Ok("TABLE".to_string())
+    } else {
+        Ok("TABLE".to_string())
+    }
 }
 fn default_card_size() -> String {
     "MEDIUM".to_string()

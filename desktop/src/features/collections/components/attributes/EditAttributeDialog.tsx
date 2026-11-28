@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { CollectionIcon } from "../CollectionIcon";
 import { OptionsTagInput } from "./OptionsTagInput";
 import {
     getFieldTypeMeta,
@@ -186,9 +187,18 @@ export function EditAttributeDialog({
                             <div className="space-y-1.5">
                                 <Label>Target Collection</Label>
                                 <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
-                                    <span className="text-base leading-none">
-                                        {targetCollection.icon || "📁"}
-                                    </span>
+                                    <CollectionIcon
+                                        icon={targetCollection.icon}
+                                        coverPath={targetCollection.cover_path}
+                                        coverPositionX={targetCollection.cover_position_x}
+                                        coverPositionY={targetCollection.cover_position_y}
+                                        coverZoom={targetCollection.cover_zoom}
+                                        iconPositionX={targetCollection.icon_position_x}
+                                        iconPositionY={targetCollection.icon_position_y}
+                                        coverGradient={targetCollection.cover_gradient}
+                                        fallbackSeed={targetCollection.name}
+                                        size="xs"
+                                    />
                                     <span className="font-medium">{targetCollection.name}</span>
                                 </div>
                                 <p className="text-xs text-muted-foreground">

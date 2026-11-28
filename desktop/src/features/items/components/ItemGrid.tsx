@@ -1,15 +1,20 @@
 /**
  * ItemGrid — Virtualized grid display of collection items.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { FileText, Loader2, Search } from "lucide-react";
 import { useItem } from "@/core/context/ItemContext";
 import { useCollections } from "@/core/context/CollectionContext";
 import { resolveAssetUrlSync } from "@/core/utils/assetResolver";
 import type { SortField, SortOrder } from "@/core/types/common";
+import {
+    getDefaultVisibleAttributeKeys,
+    isCardDisplayableAttribute,
+} from "@/features/collections";
 import { useInfiniteItems } from "../hooks/useInfiniteItems";
 import { useCoverImages } from "../hooks/useCoverImages";
+import { CollectionEmptyState } from "./CollectionEmptyState";
 import { ItemCard } from "./ItemCard";
 import { DeleteItemDialog } from "./DeleteItemDialog";
 import type { Item } from "../types";
@@ -23,10 +28,13 @@ interface ItemGridProps {
     showTitleOnCard?: boolean;
     showPropertiesOnCard?: boolean;
     showDateOnCard?: boolean;
+    visibleCardAttributeKeys?: string[];
     cardWidth?: number;
     cardHeight?: number;
     cardSize?: "SMALL" | "MEDIUM" | "LARGE";
     onTotalChange?: (total: number) => void;
+    onAddItem?: () => void;
+    onManageFields?: () => void;
 }
 
 export function ItemGrid({
@@ -36,12 +44,15 @@ export function ItemGrid({
     sortOrder = "DESC",
     filterTitle,
     showTitleOnCard = true,
-    showPropertiesOnCard = true,
+    showPropertiesOnCard = false,
     showDateOnCard = true,
+    visibleCardAttributeKeys,
     cardWidth,
     cardHeight,
     cardSize = "MEDIUM",
     onTotalChange,
+    onAddItem,
+    onManageFields,
 }: ItemGridProps) {
     const { selectItem } = useItem();
     const { selectedCollection, attributes } = useCollections();
@@ -71,8 +82,9 @@ export function ItemGrid({
     const { getCover, loadCovers, clearCovers } = useCoverImages();
     const [deleteTarget, setDeleteTarget] = useState<Item | null>(null);
     const [columnCount, setColumnCount] = useState(4);
+    const [scrollMargin, setScrollMargin] = useState(0);
 
-    const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const listRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         onTotalChange?.(total);
@@ -82,43 +94,83 @@ export function ItemGrid({
         clearCovers();
     }, [collectionId, sortField, sortOrder, filterTitle]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    useEffect(() => {
-        const container = scrollContainerRef.current;
-        if (!container) return;
+    useLayoutEffect(() => {
+        const listEl = listRef.current;
+        const mainEl = document.getElementById("main-content");
+        if (!listEl || !mainEl) return;
 
-        const updateCols = (width: number) => {
+        const updateMetrics = () => {
+            const width = listEl.clientWidth;
             const gap = 16;
             const cols = Math.max(
                 1,
                 Math.min(10, Math.floor((width + gap) / (effectiveCardWidth + gap))),
             );
             setColumnCount(cols);
+
+            const nextMargin =
+                listEl.getBoundingClientRect().top -
+                mainEl.getBoundingClientRect().top +
+                mainEl.scrollTop;
+            setScrollMargin((prev) =>
+                Math.abs(prev - nextMargin) > 1 ? nextMargin : prev,
+            );
         };
 
-        updateCols(container.clientWidth);
+        updateMetrics();
 
-        const observer = new ResizeObserver((entries) => {
-            for (const entry of entries) {
-                updateCols(entry.contentRect.width);
-            }
-        });
-        observer.observe(container);
+        const observer = new ResizeObserver(updateMetrics);
+        observer.observe(listEl);
+        observer.observe(mainEl);
         return () => observer.disconnect();
-    }, [effectiveCardWidth]);
+    }, [effectiveCardWidth, items.length]);
 
     const rowCount = Math.ceil(items.length / columnCount);
 
-    const extraInfoHeight = showTitleOnCard
-        ? (showPropertiesOnCard ? 75 : 45) + (showDateOnCard ? 15 : 0)
+    const supportedAttributes = attributes.filter(isCardDisplayableAttribute);
+    const activeAttrKeys =
+        visibleCardAttributeKeys !== undefined
+            ? visibleCardAttributeKeys
+            : getDefaultVisibleAttributeKeys(attributes, 2);
+    const effectiveNonRatingAttrCount = showPropertiesOnCard
+        ? supportedAttributes.filter((attr) => {
+              if (!activeAttrKeys.includes(attr.key)) return false;
+              const k = attr.key.toLowerCase();
+              const n = attr.name.toLowerCase();
+              return !(
+                  k.includes("rating") ||
+                  n.includes("rating") ||
+                  k.includes("score")
+              );
+          }).length
         : 0;
+
+    const hasAttrsRow = effectiveNonRatingAttrCount > 0;
+    const activeBlocks =
+        (showTitleOnCard ? 1 : 0) +
+        (hasAttrsRow ? 1 : 0) +
+        (showDateOnCard ? 1 : 0);
+    const extraInfoHeight =
+        activeBlocks === 0
+            ? 0
+            : 24 +
+              (showTitleOnCard ? 20 : 0) +
+              (hasAttrsRow ? 28 : 0) +
+              (showDateOnCard ? 18 : 0) +
+              Math.max(0, activeBlocks - 1) * 6;
     const estimatedRowHeight = effectiveCardHeight + extraInfoHeight + 16;
 
     const rowVirtualizer = useVirtualizer({
         count: rowCount,
-        getScrollElement: () => scrollContainerRef.current,
+        getScrollElement: () => document.getElementById("main-content"),
         estimateSize: () => estimatedRowHeight,
+        scrollMargin,
         overscan: 3,
     });
+
+    useEffect(() => {
+        rowVirtualizer.measure();
+    }, [rowVirtualizer, estimatedRowHeight, columnCount]);
 
     useEffect(() => {
         reset();
@@ -203,35 +255,19 @@ export function ItemGrid({
 
     if (!isLoading && items.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-                <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-                    <FileText className="size-7 text-muted-foreground" />
-                </div>
-                <div>
-                    <p className="text-sm font-medium text-foreground">
-                        No items yet
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                        Add your first item to this collection.
-                    </p>
-                </div>
-            </div>
+            <CollectionEmptyState
+                attributes={attributes}
+                onAddItem={onAddItem}
+                onManageFields={onManageFields}
+            />
         );
     }
 
-    return (
-        <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-                <p className="text-xs text-muted-foreground">
-                    {items.length.toLocaleString()} of {total.toLocaleString()} items loaded
-                </p>
-            </div>
+    const activeScrollMargin = rowVirtualizer.options.scrollMargin ?? 0;
 
-            <div
-                ref={scrollContainerRef}
-                className="overflow-y-auto"
-                style={{ maxHeight: "calc(100vh - 280px)" }}
-            >
+    return (
+        <div className="flex flex-col gap-3 pb-8">
+            <div ref={listRef}>
                 <div
                     style={{
                         height: `${rowVirtualizer.getTotalSize()}px`,
@@ -252,7 +288,7 @@ export function ItemGrid({
                                 className="absolute left-0 w-full"
                                 style={{
                                     height: `${virtualRow.size}px`,
-                                    transform: `translateY(${virtualRow.start}px)`,
+                                    transform: `translateY(${virtualRow.start - activeScrollMargin}px)`,
                                     padding: "0 0 16px 0",
                                 }}
                             >
@@ -277,6 +313,7 @@ export function ItemGrid({
                                             showTitle={showTitleOnCard}
                                             showProperties={showPropertiesOnCard}
                                             showDate={showDateOnCard}
+                                            visibleAttributeKeys={visibleCardAttributeKeys}
                                             cardHeight={effectiveCardHeight}
                                             cardSize={cardSize}
                                             onClick={() => selectItem(item.id)}

@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/tooltip";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { resolveAssetUrlSync } from "@/core/utils/assetResolver";
+import { CollectionIcon } from "@/features/collections";
 import { cn } from "@/lib/utils";
 import * as itemService from "../../api/itemService";
 import * as assetService from "../../api/assetService";
@@ -325,12 +326,9 @@ export function ItemDetailEdit({ onSaveSuccess, className }: ItemDetailEditProps
                     </Tooltip>
 
                     <div>
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <span>{selectedCollection.icon || "📁"}</span>
-                            <span>{selectedCollection.name}</span>
-                            <span className="opacity-50">/</span>
-                            <span className="font-medium text-foreground">Editing Item</span>
-                        </div>
+                        <span className="text-sm font-medium text-foreground">
+                            Editing Item
+                        </span>
                     </div>
                 </div>
 
@@ -534,11 +532,23 @@ export function ItemDetailEdit({ onSaveSuccess, className }: ItemDetailEditProps
                             <Separator />
 
                             <div className="space-y-3.5 text-xs">
-                                <div className="flex justify-between items-center py-0.5">
+                                <div className="flex justify-between items-center gap-2 py-0.5">
                                     <span className="text-muted-foreground font-medium">Collection</span>
-                                    <Badge variant="secondary" className="gap-1">
-                                        <span>{selectedCollection.icon || "📁"}</span>
-                                        <span>{selectedCollection.name}</span>
+                                    <Badge variant="secondary" className="gap-1.5 pl-1.5 max-w-[200px]">
+                                        <CollectionIcon
+                                            icon={selectedCollection.icon}
+                                            coverPath={selectedCollection.cover_path}
+                                            coverPositionX={selectedCollection.cover_position_x}
+                                            coverPositionY={selectedCollection.cover_position_y}
+                                            coverZoom={selectedCollection.cover_zoom}
+                                            iconPositionX={selectedCollection.icon_position_x}
+                                            iconPositionY={selectedCollection.icon_position_y}
+                                            coverGradient={selectedCollection.cover_gradient}
+                                            fallbackSeed={selectedCollection.name}
+                                            size="xs"
+                                            className="size-4 rounded"
+                                        />
+                                        <span className="truncate">{selectedCollection.name}</span>
                                     </Badge>
                                 </div>
 

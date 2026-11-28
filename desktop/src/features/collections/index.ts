@@ -2,9 +2,12 @@
 export { CreateCollectionView } from "./components/CreateCollectionView";
 export { CollectionCard } from "./components/CollectionCard";
 export { CollectionCoverPicker } from "./components/CollectionCoverPicker";
+export { InteractiveCoverCard } from "./components/InteractiveCoverCard";
 export { CollectionIcon } from "./components/CollectionIcon";
 export { IconPickerPopover } from "./components/IconPickerPopover";
 export { DeleteCollectionDialog } from "./components/DeleteCollectionDialog";
+export { CollectionHeader } from "./components/CollectionHeader";
+export { CollectionToolbar } from "./components/CollectionToolbar";
 export { ViewOptionsDrawer } from "./components/ViewOptionsDrawer";
 export { CollectionSettingsView } from "./components/CollectionSettingsView";
 
@@ -14,6 +17,17 @@ export {
     COLLECTION_QUICK_PRESETS,
     resolveCollectionGradient,
 } from "./constants/collectionThemes";
+export {
+    ASPECT_RATIO_OPTIONS,
+    CARD_DISPLAYABLE_FIELD_TYPES,
+    CARD_HEIGHT_BOUNDS,
+    CARD_WIDTH_BOUNDS,
+    LAYOUT_MODE_OPTIONS,
+    SORT_FIELD_OPTIONS,
+    clampDimension,
+    getDefaultVisibleAttributeKeys,
+    isCardDisplayableAttribute,
+} from "./constants/viewOptionsConfig";
 export type {
     CollectionGradientPreset,
     CollectionQuickPreset,

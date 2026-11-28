@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useCollections } from "@/core/context/CollectionContext";
 import { useItem } from "@/core/context/ItemContext";
+import { CollectionIcon } from "@/features/collections";
 import { cn } from "@/lib/utils";
 import * as relationService from "../../api/relationService";
 import type { ReferencedItem } from "../../types";
@@ -179,11 +180,14 @@ export function ReferenceField({
                                 <TooltipTrigger asChild>
                                     <Badge
                                         variant="secondary"
-                                        className="group/badge cursor-default gap-1 pr-1 text-xs transition-colors"
+                                        className="group/badge cursor-default gap-1.5 pr-1 text-xs transition-colors"
                                     >
-                                        <span className="text-sm leading-none">
-                                            {item.collection_icon || "📁"}
-                                        </span>
+                                        <CollectionIcon
+                                            icon={item.collection_icon}
+                                            fallbackSeed={item.collection_name}
+                                            size="xs"
+                                            className="size-4 rounded"
+                                        />
                                         <span className="max-w-[140px] truncate font-medium">
                                             {item.title}
                                         </span>
@@ -225,8 +229,21 @@ export function ReferenceField({
                 )}
                 Browse
                 {targetCollection && (
-                    <span className="text-muted-foreground">
-                        {targetCollection.icon || "📁"} {targetCollection.name}
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <CollectionIcon
+                            icon={targetCollection.icon}
+                            coverPath={targetCollection.cover_path}
+                            coverPositionX={targetCollection.cover_position_x}
+                            coverPositionY={targetCollection.cover_position_y}
+                            coverZoom={targetCollection.cover_zoom}
+                            iconPositionX={targetCollection.icon_position_x}
+                            iconPositionY={targetCollection.icon_position_y}
+                            coverGradient={targetCollection.cover_gradient}
+                            fallbackSeed={targetCollection.name}
+                            size="xs"
+                            className="size-4 rounded"
+                        />
+                        {targetCollection.name}
                     </span>
                 )}
             </Button>

@@ -103,10 +103,10 @@ erDiagram
 | **Mục đích**   | Cổng gatekeeper cho toàn bộ nhánh Media. Khi `false`, không thể tạo/xem Asset. |
 | **Ảnh hưởng**  | UI ẩn tab Media, Service từ chối API tạo ItemAsset cho Collection này.          |
 
-**Tại sao mặc định `false`:**
+**Tại sao mặc định `false` (ở tầng schema/Table):**
 - Media là tính năng tốn tài nguyên (lưu file, sinh thumbnail, cache).
-- Không phải Collection nào cũng cần media (ví dụ: Notes, Contacts).
-- Opt-in rõ ràng → người dùng hiểu chi phí trước khi bật.
+- Không phải Collection nào cũng cần media (ví dụ: Notes, Bookmarks hiển thị dạng `TABLE`).
+- Khi tạo mới Collection từ UI với layout `GRID`, ứng dụng tự động khởi tạo `media_enabled = true` và `cover_enabled = true` trong cùng luồng tạo; với layout `TABLE`, giữ mặc định `media_enabled = false` (người dùng vẫn có thể bật lại bất cứ lúc nào).
 
 #### `cover_enabled` — Hỗ trợ Cover
 
@@ -180,7 +180,7 @@ erDiagram
 
 | Trường                | Kiểu        | Mặc định   | Mô tả                                                      |
 | --------------------- | ----------- | ---------- | ---------------------------------------------------------- |
-| `default_view_mode`   | enum string | `GRID`     | Chế độ hiển thị khi mở Collection: `GRID` \| `LIST` \| `TABLE` |
+| `default_view_mode`   | enum string | `TABLE`    | Chế độ hiển thị khi mở Collection: `GRID` \| `TABLE` (giá trị `"LIST"` cũ tự động ánh xạ sang `"TABLE"`) |
 | `card_size`           | enum string | `MEDIUM`   | Kích thước card trong Grid View: `SMALL` \| `MEDIUM` \| `LARGE` |
 | `show_title_on_card`  | boolean     | `true`     | Hiển thị tiêu đề Item trên card hay không                   |
 
@@ -359,7 +359,7 @@ Khi tạo Collection mới, CollectionSettings được tạo **trong cùng tran
 
 | Quy tắc                                                    | Loại       |
 | ----------------------------------------------------------- | ---------- |
-| `default_view_mode` phải là `GRID` \| `LIST` \| `TABLE`    | Enum check |
+| `default_view_mode` phải là `GRID` \| `TABLE` (`LIST` cũ map sang `TABLE`) | Enum check |
 | `card_size` phải là `SMALL` \| `MEDIUM` \| `LARGE`         | Enum check |
 | `show_title_on_card` phải là boolean                        | Type check |
 
@@ -483,7 +483,7 @@ Nếu codebase hiện tại có cột `media_enabled` trực tiếp trên bảng
 ```json
 {
     "appearance": {
-        "default_view_mode": "LIST",
+        "default_view_mode": "TABLE",
         "card_size": "SMALL",
         "show_title_on_card": true
     },
@@ -501,7 +501,7 @@ Nếu codebase hiện tại có cột `media_enabled` trực tiếp trên bảng
 }
 ```
 
-**Giải thích:** Collection sách dùng List View, sắp xếp theo tên. Media bật nhưng chỉ cho phép Cover (bìa sách) và Attachment (PDF excerpt). Default cover dùng ảnh hệ thống.
+**Giải thích:** Collection sách dùng Table View, sắp xếp theo tên. Media bật nhưng chỉ cho phép Cover (bìa sách) và Attachment (PDF excerpt). Default cover dùng ảnh hệ thống.
 
 ### 11.3 Notes Collection — No media
 

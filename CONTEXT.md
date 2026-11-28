@@ -4,16 +4,28 @@ A personal metadata vault and structured, offline knowledge base for organizing 
 
 ## Language
 
+**Vault**:
+The top-level personal knowledge base container selected by the user, housing Collections, Items, and co-located Assets as a self-contained unit.
+_Avoid_: Workspace, Database, Library, Account
+
 **Collection**:
-The top-level organizational container representing a distinct type of user data with its own schema.
-_Avoid_: Category, Table, Folder, Type
+The organizational container within a Vault representing a distinct domain of user data with its own schema.
+_Avoid_: Category, Table, Folder, Type, Vault
+
+**Collection Cover**:
+The visual identity backdrop (image or themed gradient with focal framing) representing a Collection itself across overview cards and headers.
+_Avoid_: Vault Cover, Item Cover, Thumbnail
 
 **Item**:
 A single record or entity within a Collection.
 _Avoid_: Row, Record, Document, Entry
 
+**Item Cover**:
+The primary visual representation of an individual Item, resolved from an attached Asset with the `COVER` role or the Collection's default cover fallback.
+_Avoid_: Collection Cover, Thumbnail, Poster
+
 **Attribute**:
-A user-defined schema field definition belonging to a Collection specifying a name, key, and data type.
+A user-defined schema definition belonging to a Collection specifying a name, key, and data type (referred to as a **Field** in user-facing UI labels).
 _Avoid_: Column, Custom Field, Field Definition, Property Definition
 
 **Property**:
@@ -32,8 +44,12 @@ _Avoid_: File, Blob, Media, Attachment
 The designated semantic display purpose of an Asset attached to an Item (e.g., cover, avatar, gallery).
 _Avoid_: Asset Type, Attachment Slot, Tag
 
+**View Mode**:
+The presentation layout used to browse Items within a Collection—either **Grid** (visual cards) or **Table** (structured multi-attribute rows).
+_Avoid_: List View, Table List, List Mode
+
 **Collection Settings**:
-Persistent, collection-level schema configuration defining default presentation layout, media display roles, and browsing rules.
+Persistent, collection-level schema configuration defining default View Mode, media display roles, and browsing rules.
 _Avoid_: Preferences, Collection Config, App Settings
 
 ## Image & Media Policy (No Downloading External URLs)

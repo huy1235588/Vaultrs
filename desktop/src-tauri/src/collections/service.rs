@@ -115,6 +115,41 @@ impl CollectionService {
         };
 
         let collection = model.insert(db).await?;
+
+        if dto.default_view_mode.is_some() || dto.card_aspect_ratio.is_some() {
+            let resolved_view = if dto
+                .default_view_mode
+                .as_deref()
+                .is_some_and(|m| m.eq_ignore_ascii_case("GRID"))
+            {
+                "GRID"
+            } else {
+                "TABLE"
+            };
+            let is_grid = resolved_view == "GRID";
+
+            let mut appearance = crate::collection_settings::models::AppearanceSettings::default();
+            appearance.default_view_mode = resolved_view.to_string();
+            if let Some(aspect) = normalize_optional_string(dto.card_aspect_ratio) {
+                appearance.card_aspect_ratio = aspect;
+            }
+
+            let mut media = crate::collection_settings::models::MediaSettings::default();
+            media.media_enabled = is_grid;
+            media.cover_enabled = true;
+
+            crate::collection_settings::service::CollectionSettingsService::update(
+                db,
+                collection.id,
+                crate::collection_settings::models::UpdateSettingsDto {
+                    appearance: Some(appearance),
+                    media: Some(media),
+                    behavior: None,
+                },
+            )
+            .await?;
+        }
+
         Ok(CollectionDto {
             collection,
             item_count: 0,
@@ -232,10 +267,23 @@ mod tests {
                 cover_zoom: Some(250),
                 icon_position_x: Some(35),
                 icon_position_y: Some(75),
+                default_view_mode: Some("GRID".to_string()),
+                card_aspect_ratio: Some("video".to_string()),
             },
         )
         .await
         .expect("create collection");
+
+        let settings = crate::collection_settings::service::CollectionSettingsService::get_by_collection(
+            &db,
+            created.collection.id,
+        )
+        .await
+        .expect("settings");
+        assert_eq!(settings.appearance.default_view_mode, "GRID");
+        assert_eq!(settings.appearance.card_aspect_ratio, "video");
+        assert!(settings.media.media_enabled);
+        assert!(settings.media.cover_enabled);
 
         assert_eq!(created.collection.icon, None);
         assert_eq!(

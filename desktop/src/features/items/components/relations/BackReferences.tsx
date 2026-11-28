@@ -6,6 +6,7 @@ import { ArrowUpRight, GitBranch, Loader2 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { useItem } from "@/core/context/ItemContext";
 import { resolveAssetUrlSync } from "@/core/utils/assetResolver";
+import { CollectionIcon } from "@/features/collections";
 import { cn } from "@/lib/utils";
 import * as relationService from "../../api/relationService";
 import * as assetService from "../../api/assetService";
@@ -105,9 +106,12 @@ export function BackReferences({ itemId, className }: BackReferencesProps) {
                     {Object.entries(grouped).map(([collId, group]) => (
                         <div key={collId} className="space-y-1.5">
                             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                                <span className="text-sm leading-none">
-                                    {group.icon || "📁"}
-                                </span>
+                                <CollectionIcon
+                                    icon={group.icon}
+                                    fallbackSeed={group.name}
+                                    size="xs"
+                                    className="size-4 rounded"
+                                />
                                 {group.name}
                             </div>
 
@@ -132,9 +136,12 @@ export function BackReferences({ itemId, className }: BackReferencesProps) {
                                                         className="size-full object-cover"
                                                     />
                                                 ) : (
-                                                    <span className="text-sm select-none opacity-80">
-                                                        {group.icon || "📁"}
-                                                    </span>
+                                                    <CollectionIcon
+                                                        icon={group.icon}
+                                                        fallbackSeed={group.name}
+                                                        size="sm"
+                                                        className="opacity-80"
+                                                    />
                                                 )}
                                             </div>
 

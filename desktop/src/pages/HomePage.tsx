@@ -54,7 +54,7 @@ interface QuickStartOption {
     label: string;
     icon: string;
     gradientId: string;
-    viewMode: "GRID" | "LIST";
+    viewMode: "GRID" | "TABLE";
     aspectPreset: CardAspectPreset;
 }
 
@@ -63,8 +63,8 @@ const QUICK_START: QuickStartOption[] = [
     { label: "Books", icon: "📚", gradientId: "gold", viewMode: "GRID", aspectPreset: "poster" },
     { label: "Games", icon: "🎮", gradientId: "amethyst", viewMode: "GRID", aspectPreset: "video" },
     { label: "Music", icon: "🎵", gradientId: "ember", viewMode: "GRID", aspectPreset: "square" },
-    { label: "Notes", icon: "📝", gradientId: "ocean", viewMode: "LIST", aspectPreset: "poster" },
-    { label: "Bookmarks", icon: "🔖", gradientId: "emerald", viewMode: "LIST", aspectPreset: "poster" },
+    { label: "Notes", icon: "📝", gradientId: "ocean", viewMode: "TABLE", aspectPreset: "poster" },
+    { label: "Bookmarks", icon: "🔖", gradientId: "emerald", viewMode: "TABLE", aspectPreset: "poster" },
 ];
 
 type OverviewSort = "updated" | "name" | "items";
@@ -496,9 +496,19 @@ export function HomePage() {
                                                 draggable={false}
                                                 className="h-full w-full object-cover"
                                             />
-                                            <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-md bg-card text-xs shadow-xs">
-                                                {collection.icon || "📁"}
-                                            </span>
+                                            <CollectionIcon
+                                                icon={collection.icon}
+                                                coverPath={collection.cover_path}
+                                                coverPositionX={collection.cover_position_x}
+                                                coverPositionY={collection.cover_position_y}
+                                                coverZoom={collection.cover_zoom}
+                                                iconPositionX={collection.icon_position_x}
+                                                iconPositionY={collection.icon_position_y}
+                                                coverGradient={collection.cover_gradient}
+                                                fallbackSeed={collection.name}
+                                                size="xs"
+                                                className="absolute -right-1 -bottom-1 border border-border/60 bg-card shadow-xs"
+                                            />
                                         </div>
                                     ) : (
                                         <CollectionIcon

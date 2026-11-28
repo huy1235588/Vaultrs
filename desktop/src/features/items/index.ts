@@ -2,6 +2,7 @@
 export { ItemGrid } from "./components/ItemGrid";
 export { ItemTable } from "./components/ItemTable";
 export { ItemCard } from "./components/ItemCard";
+export { CollectionEmptyState } from "./components/CollectionEmptyState";
 export { CreateItemDialog } from "./components/CreateItemDialog";
 export { DeleteItemDialog } from "./components/DeleteItemDialog";
 

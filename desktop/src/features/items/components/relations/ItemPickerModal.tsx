@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CollectionIcon } from "@/features/collections";
 import { cn } from "@/lib/utils";
 import * as relationService from "../../api/relationService";
 import type { ReferencedItem } from "../../types";
@@ -207,7 +208,6 @@ export function ItemPickerModal({
     }, [rows, allVisibleSelected, allowMultiple]);
 
     const collectionLabel = targetCollectionName ?? "Collection";
-    const collectionEmoji = targetCollectionIcon ?? "📁";
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -217,7 +217,11 @@ export function ItemPickerModal({
             >
                 <DialogHeader className="flex-row items-center justify-between border-b px-5 py-3.5 shrink-0">
                     <div className="flex items-center gap-2.5">
-                        <span className="text-xl leading-none">{collectionEmoji}</span>
+                        <CollectionIcon
+                            icon={targetCollectionIcon}
+                            fallbackSeed={collectionLabel}
+                            size="sm"
+                        />
                         <DialogTitle className="text-base font-semibold leading-tight">
                             Select from{" "}
                             <span className="text-primary">{collectionLabel}</span>

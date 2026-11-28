@@ -76,49 +76,37 @@ export function ManageFieldsView() {
 
     return (
         <div className="flex h-full flex-col animate-slide-in-right max-w-5xl mx-auto w-full">
-            {/* ═══ Header & Breadcrumbs ═══ */}
+            {/* ═══ Page Header ═══ */}
             <div className="mb-6 flex flex-col gap-4 border-b border-border/50 pb-5">
-                <div className="flex items-center gap-3">
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button
-                                variant="outline"
-                                size="icon-sm"
-                                onClick={() => setActiveSubView("items")}
-                                aria-label="Back to items"
-                            >
-                                <ArrowLeft className="size-4" />
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="bottom">Back to items</TooltipContent>
-                    </Tooltip>
-
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <button
-                            type="button"
-                            onClick={() => setActiveSubView("items")}
-                            className="flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer"
-                        >
-                            <span>{selectedCollection.icon || "📁"}</span>
-                            <span className="font-medium">{selectedCollection.name}</span>
-                        </button>
-                        <span className="opacity-40">/</span>
-                        <span className="font-semibold text-foreground">Manage Fields</span>
-                    </div>
-                </div>
-
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-                            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary text-base">
-                                <Sliders className="size-4" />
-                            </span>
-                            Manage Custom Fields
-                        </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Define the schema and metadata structure for items in{" "}
-                            <span className="font-medium text-foreground">&ldquo;{selectedCollection.name}&rdquo;</span>.
-                        </p>
+                    <div className="flex items-start gap-3.5">
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    onClick={() => setActiveSubView("items")}
+                                    aria-label="Back to items"
+                                    className="mt-1 shrink-0"
+                                >
+                                    <ArrowLeft className="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom">Back to items</TooltipContent>
+                        </Tooltip>
+
+                        <div>
+                            <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+                                <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary text-base">
+                                    <Sliders className="size-4" />
+                                </span>
+                                Manage Custom Fields
+                            </h1>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Define the schema and metadata structure for items in{" "}
+                                <span className="font-medium text-foreground">&ldquo;{selectedCollection.name}&rdquo;</span>.
+                            </p>
+                        </div>
                     </div>
 
                     <Button onClick={() => setCreateOpen(true)} className="gap-1.5 shrink-0 shadow-sm">

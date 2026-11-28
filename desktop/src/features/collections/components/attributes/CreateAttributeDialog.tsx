@@ -23,6 +23,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { CollectionIcon } from "../CollectionIcon";
 import { OptionsTagInput } from "./OptionsTagInput";
 import {
     FIELD_TYPES,
@@ -277,9 +278,18 @@ export function CreateAttributeDialog({
                                             .map((c) => (
                                                 <SelectItem key={c.id} value={c.id.toString()}>
                                                     <div className="flex items-center gap-2">
-                                                        <span className="text-base leading-none">
-                                                            {c.icon || "📁"}
-                                                        </span>
+                                                        <CollectionIcon
+                                                            icon={c.icon}
+                                                            coverPath={c.cover_path}
+                                                            coverPositionX={c.cover_position_x}
+                                                            coverPositionY={c.cover_position_y}
+                                                            coverZoom={c.cover_zoom}
+                                                            iconPositionX={c.icon_position_x}
+                                                            iconPositionY={c.icon_position_y}
+                                                            coverGradient={c.cover_gradient}
+                                                            fallbackSeed={c.name}
+                                                            size="xs"
+                                                        />
                                                         <span className="font-medium">{c.name}</span>
                                                     </div>
                                                 </SelectItem>

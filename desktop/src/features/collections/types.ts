@@ -36,6 +36,8 @@ export interface CreateCollectionDto {
     cover_zoom?: number;
     icon_position_x?: number;
     icon_position_y?: number;
+    default_view_mode?: "GRID" | "TABLE";
+    card_aspect_ratio?: CardAspectPreset;
 }
 
 export interface UpdateCollectionDto {
@@ -102,7 +104,7 @@ export interface UpdateAttributeDto {
 }
 
 /** Collection item layout view mode. */
-export type ViewMode = "list" | "grid";
+export type ViewMode = "table" | "grid";
 
 export type CardAspectPreset =
     | "poster"
@@ -120,14 +122,16 @@ export interface CollectionViewPrefs {
     cardWidth?: number;
     cardHeight?: number;
     aspectPreset?: CardAspectPreset;
+    lockAspectRatio?: boolean;
     showTitleOnCard?: boolean;
     showPropertiesOnCard?: boolean;
     showDateOnCard?: boolean;
+    visibleCardAttributeKeys?: string[];
 }
 
 /** Appearance settings for a collection. */
 export interface AppearanceSettings {
-    default_view_mode: "LIST" | "GRID";
+    default_view_mode: "TABLE" | "GRID";
     card_size: "SMALL" | "MEDIUM" | "LARGE";
     show_title_on_card: boolean;
     card_aspect_ratio?: CardAspectPreset;

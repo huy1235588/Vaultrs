@@ -1,8 +1,8 @@
 /**
- * ItemCard — Card component for Grid view displaying an item.
+ * ItemCard — Minimalist media-library card component for Grid view.
  */
-import { useMemo, useState } from "react";
-import { Star, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ImageIcon, ImageOff, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +11,12 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { Attribute } from "@/features/collections";
+import {
+    getDefaultVisibleAttributeKeys,
+    isCardDisplayableAttribute,
+    type Attribute,
+} from "@/features/collections";
+import { isImageUrlValue } from "@/features/collections/utils/mediaDrop";
 import type { Asset } from "../types";
 
 interface ItemCardProps {
@@ -27,28 +32,21 @@ interface ItemCardProps {
     showTitle?: boolean;
     showProperties?: boolean;
     showDate?: boolean;
+    visibleAttributeKeys?: string[];
     cardHeight?: number;
     cardSize?: "SMALL" | "MEDIUM" | "LARGE";
     onClick: () => void;
     onDelete: () => void;
 }
 
-function stringToHue(str: string): number {
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-        const char = str.charCodeAt(i);
-        hash = ((hash << 5) - hash + char) | 0;
-    }
-    return Math.abs(hash) % 360;
+function formatShortDate(timestamp: number): string {
+    return new Date(timestamp * 1000).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+    });
 }
 
-function titleToGradient(title: string): string {
-    const hue1 = stringToHue(title);
-    const hue2 = (hue1 + 40) % 360;
-    return `linear-gradient(135deg, oklch(0.35 0.12 ${hue1}) 0%, oklch(0.25 0.08 ${hue2}) 100%)`;
-}
-
-function formatDate(timestamp: number): string {
+function formatFullDate(timestamp: number): string {
     return new Date(timestamp * 1000).toLocaleDateString(undefined, {
         month: "short",
         day: "numeric",
@@ -74,7 +72,6 @@ interface FormattedAttr {
     name: string;
     value: string;
     isRating?: boolean;
-    isTag?: boolean;
 }
 
 export function ItemCard({
@@ -86,8 +83,9 @@ export function ItemCard({
     cover,
     resolveAssetUrl,
     showTitle = true,
-    showProperties = true,
+    showProperties = false,
     showDate = true,
+    visibleAttributeKeys,
     cardHeight,
     cardSize = "MEDIUM",
     onClick,
@@ -96,6 +94,17 @@ export function ItemCard({
     const hasCover = cover && cover.state === "READY";
     const coverUrl = hasCover ? getCoverUrl(cover, resolveAssetUrl) : null;
     const [imageLoaded, setImageLoaded] = useState(false);
+    const [imageError, setImageError] = useState(false);
+
+    useEffect(() => {
+        setImageLoaded(false);
+        setImageError(false);
+    }, [coverUrl]);
+
+    const safeEmoji =
+        collectionIcon && !isImageUrlValue(collectionIcon)
+            ? collectionIcon
+            : null;
 
     const parsedProps = useMemo<Record<string, unknown>>(() => {
         if (!properties) return {};
@@ -107,11 +116,25 @@ export function ItemCard({
         }
     }, [properties]);
 
+    const allowedKeySet = useMemo(() => {
+        if (!showProperties) return new Set<string>();
+        const keys =
+            visibleAttributeKeys !== undefined
+                ? visibleAttributeKeys
+                : getDefaultVisibleAttributeKeys(attributes, 2);
+        return new Set(keys);
+    }, [showProperties, visibleAttributeKeys, attributes]);
+
     const displayAttrs = useMemo<FormattedAttr[]>(() => {
-        if (!showProperties || !attributes.length) return [];
+        if (!showProperties || !attributes.length || allowedKeySet.size === 0) {
+            return [];
+        }
         const result: FormattedAttr[] = [];
 
         for (const attr of attributes) {
+            if (!isCardDisplayableAttribute(attr)) continue;
+            if (!allowedKeySet.has(attr.key)) continue;
+
             const raw = parsedProps[attr.key];
             if (raw === undefined || raw === null || raw === "") continue;
 
@@ -120,15 +143,7 @@ export function ItemCard({
             const isRating =
                 keyLower.includes("rating") ||
                 nameLower.includes("rating") ||
-                keyLower.includes("score") ||
-                nameLower.includes("điểm");
-
-            const isTag =
-                attr.field_type === "select" ||
-                attr.field_type === "multiselect" ||
-                keyLower.includes("genre") ||
-                keyLower.includes("tag") ||
-                keyLower.includes("status");
+                keyLower.includes("score");
 
             let strVal = "";
             if (Array.isArray(raw)) {
@@ -146,103 +161,111 @@ export function ItemCard({
                 name: attr.name,
                 value: strVal,
                 isRating,
-                isTag,
             });
-
-            if (result.length >= 3) break;
         }
 
         return result;
-    }, [parsedProps, attributes, showProperties]);
+    }, [parsedProps, attributes, showProperties, allowedKeySet]);
 
-    const ratingAttr = useMemo(() => {
-        return displayAttrs.find((a) => a.isRating);
-    }, [displayAttrs]);
+    const ratingAttr = useMemo(
+        () => displayAttrs.find((a) => a.isRating),
+        [displayAttrs],
+    );
 
-    const nonRatingAttrs = useMemo(() => {
-        return displayAttrs.filter((a) => !a.isRating);
-    }, [displayAttrs]);
+    const nonRatingAttrs = useMemo(
+        () => displayAttrs.filter((a) => !a.isRating),
+        [displayAttrs],
+    );
+
+    const hasFooter =
+        showTitle || (showProperties && nonRatingAttrs.length > 0) || showDate;
 
     return (
         <div
-            className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-border/50 bg-card transition-all duration-300 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-1 h-full select-none"
+            className="group relative flex h-full cursor-pointer select-none flex-col overflow-hidden rounded-xl border border-border/70 bg-card transition-colors duration-150 hover:border-primary/50"
             onClick={onClick}
         >
             {/* ═══ Cover Area ═══ */}
             <div
                 className={cn(
-                    "relative flex w-full shrink-0 items-center justify-center overflow-hidden bg-muted/40",
+                    "relative flex w-full shrink-0 items-center justify-center overflow-hidden bg-panel",
                     !cardHeight && cardSize === "SMALL" && "aspect-[16/10]",
                     !cardHeight && cardSize === "LARGE" && "aspect-[4/3]",
                     !cardHeight && cardSize === "MEDIUM" && "aspect-[16/10]",
                 )}
                 style={{
                     height: cardHeight ? `${cardHeight}px` : undefined,
-                    background: coverUrl ? undefined : titleToGradient(title),
                 }}
             >
-                {!coverUrl && <div className="noise-overlay absolute inset-0 pointer-events-none" />}
-
                 {coverUrl ? (
-                    <>
-                        {!imageLoaded && (
-                            <div className="absolute inset-0 bg-muted/30 animate-shimmer" />
-                        )}
-                        <img
-                            src={coverUrl}
-                            alt={title}
-                            className={cn(
-                                "h-full w-full object-cover transition-all duration-700 ease-out group-hover:scale-105",
-                                imageLoaded ? "opacity-100" : "opacity-0",
+                    imageError ? (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-panel px-3 text-center">
+                            <ImageOff className="size-5 text-muted-foreground" />
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                                Cover unavailable
+                            </span>
+                        </div>
+                    ) : (
+                        <>
+                            {!imageLoaded && (
+                                <div className="animate-shimmer absolute inset-0 bg-input-surface/50" />
                             )}
-                            draggable={false}
-                            loading="lazy"
-                            onLoad={() => setImageLoaded(true)}
-                        />
-                    </>
+                            <img
+                                src={coverUrl}
+                                alt={title}
+                                referrerPolicy="no-referrer"
+                                className={cn(
+                                    "h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]",
+                                    imageLoaded ? "opacity-100" : "opacity-0",
+                                )}
+                                draggable={false}
+                                loading="lazy"
+                                onLoad={() => setImageLoaded(true)}
+                                onError={() => setImageError(true)}
+                            />
+                        </>
+                    )
                 ) : (
-                    <span
-                        className={cn(
-                            "opacity-25 transition-all duration-300 group-hover:opacity-40 group-hover:scale-110",
-                            cardSize === "SMALL" ? "text-3xl" : "text-4xl",
+                    <div className="flex size-12 items-center justify-center rounded-xl border border-border/60 bg-input-surface text-muted-foreground">
+                        {safeEmoji ? (
+                            <span
+                                className={cn(
+                                    "leading-none",
+                                    cardSize === "SMALL"
+                                        ? "text-xl"
+                                        : "text-2xl",
+                                )}
+                            >
+                                {safeEmoji}
+                            </span>
+                        ) : (
+                            <ImageIcon className="size-5 text-muted-foreground/70" />
                         )}
-                    >
-                        {collectionIcon || "📄"}
-                    </span>
+                    </div>
                 )}
 
-                {ratingAttr && (
+                {showProperties && ratingAttr && (
                     <div className="absolute top-2 left-2 z-10">
-                        <span className="flex items-center gap-1 rounded-md bg-black/60 backdrop-blur-md px-2 py-0.5 text-[11px] font-semibold text-amber-300 shadow-sm border border-white/10">
+                        <span className="flex items-center gap-1 rounded-md border border-white/10 bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
                             <Star className="size-3 fill-amber-300 text-amber-300" />
                             {ratingAttr.value}
                         </span>
                     </div>
                 )}
 
-                {!showTitle && (
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3 pt-8">
-                        <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-white drop-shadow-sm">
-                            {title}
-                        </h3>
-                        {showDate && (
-                            <p className="mt-0.5 text-[10px] tabular-nums text-white/75">
-                                {formatDate(updatedAt)}
-                            </p>
-                        )}
-                    </div>
-                )}
-
+                {/* Hover Action */}
                 <div
-                    className="absolute top-2 right-2 z-10 opacity-0 transition-all duration-200 group-hover:opacity-100"
+                    className="absolute top-2 right-2 z-10 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100"
                     onClick={(e) => e.stopPropagation()}
                 >
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <Button
+                                type="button"
                                 variant="ghost"
                                 size="icon-xs"
-                                className="bg-black/40 text-white/90 backdrop-blur-md border border-white/10 hover:bg-destructive hover:text-white hover:border-transparent transition-all duration-200"
+                                aria-label={`Delete ${title}`}
+                                className="border border-white/10 bg-black/75 text-foreground/90 transition-colors hover:border-transparent hover:bg-destructive hover:text-white"
                                 onClick={onDelete}
                             >
                                 <Trash2 className="size-3.5" />
@@ -253,20 +276,26 @@ export function ItemCard({
                 </div>
             </div>
 
-            {showTitle && (
-                <div className="flex flex-1 flex-col justify-between p-3 gap-2">
-                    <div className="space-y-1.5 min-w-0">
-                        <h3 className="line-clamp-2 font-semibold text-xs leading-snug text-foreground group-hover:text-primary transition-colors duration-200">
-                            {title}
-                        </h3>
+            {/* ═══ Card Information Footer ═══ */}
+            {hasFooter && (
+                <div className="flex flex-1 flex-col justify-between gap-1.5 p-3">
+                    <div className="min-w-0 space-y-1.5">
+                        {showTitle && (
+                            <h3
+                                title={title}
+                                className="truncate text-[13px] font-semibold leading-snug text-foreground transition-colors duration-150 group-hover:text-primary"
+                            >
+                                {title}
+                            </h3>
+                        )}
 
                         {showProperties && nonRatingAttrs.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                            <div className="flex max-h-[24px] flex-wrap items-center gap-1 overflow-hidden">
                                 {nonRatingAttrs.map((attr) => (
                                     <Badge
                                         key={attr.key}
                                         variant="secondary"
-                                        className="text-[10px] font-normal px-1.5 py-0 bg-muted/60 text-muted-foreground border-border/40 truncate max-w-[130px]"
+                                        className="max-w-[130px] truncate border border-border/70 bg-input-surface px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
                                         title={`${attr.name}: ${attr.value}`}
                                     >
                                         {attr.value}
@@ -277,9 +306,12 @@ export function ItemCard({
                     </div>
 
                     {showDate && (
-                        <div className="flex items-center justify-between text-[10px] text-muted-foreground/65 tabular-nums pt-1 border-t border-border/40 mt-auto">
-                            <span>{formatDate(updatedAt)}</span>
-                        </div>
+                        <p
+                            title={`Updated ${formatFullDate(updatedAt)}`}
+                            className="mt-auto text-[11px] tabular-nums text-muted-foreground"
+                        >
+                            {formatShortDate(updatedAt)}
+                        </p>
                     )}
                 </div>
             )}
