@@ -37,15 +37,24 @@ export type {
 export { CreateAttributeDialog } from "./components/attributes/CreateAttributeDialog";
 export { EditAttributeDialog } from "./components/attributes/EditAttributeDialog";
 export { DeleteAttributeDialog } from "./components/attributes/DeleteAttributeDialog";
+export { FieldTypeSelect } from "./components/attributes/FieldTypeSelect";
+export { TargetCollectionSelect } from "./components/attributes/TargetCollectionSelect";
 export { OptionsTagInput } from "./components/attributes/OptionsTagInput";
 export { ManageFieldsView } from "./components/attributes/ManageFieldsView";
 export {
     FIELD_TYPES,
+    FIELD_TYPE_GROUPS,
     getFieldTypeMeta,
+    getSearchableDescription,
     isChoiceFieldType,
+    isDefaultSearchableFieldType,
     isReferenceFieldType,
 } from "./components/attributes/attributeFieldTypes";
-export type { FieldTypeMeta } from "./components/attributes/attributeFieldTypes";
+export type {
+    FieldTypeGroup,
+    FieldTypeGroupId,
+    FieldTypeMeta,
+} from "./components/attributes/attributeFieldTypes";
 
 // Hooks
 export { useCollectionSettings } from "./hooks/useCollectionSettings";

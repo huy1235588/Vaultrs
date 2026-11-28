@@ -35,12 +35,38 @@ import type { Attribute, FieldType } from "../../types";
 
 export function ManageFieldsView() {
     const {
+        collections,
         selectedCollection,
         attributes,
         attributesLoading,
         editAttribute,
         setActiveSubView,
     } = useCollections();
+
+    function formatAttributeOptionsSummary(attr: Attribute): string | null {
+        if (!attr.options) return null;
+        try {
+            const parsed = JSON.parse(attr.options);
+            if (typeof parsed?.target_collection_id === "number") {
+                const target = collections.find(
+                    (c) => c.id === parsed.target_collection_id,
+                );
+                return target
+                    ? `Links to: ${target.name}`
+                    : `Links to collection #${parsed.target_collection_id}`;
+            }
+            if (Array.isArray(parsed?.choices) && parsed.choices.length > 0) {
+                const preview = parsed.choices.slice(0, 4).join(", ");
+                const remaining = parsed.choices.length - 4;
+                return remaining > 0
+                    ? `Choices: ${preview} (+${remaining} more)`
+                    : `Choices: ${preview}`;
+            }
+        } catch {
+            // Fall through if malformed
+        }
+        return null;
+    }
 
     const [createOpen, setCreateOpen] = useState(false);
     const [editTarget, setEditTarget] = useState<Attribute | null>(null);
@@ -248,14 +274,17 @@ export function ManageFieldsView() {
                                                 <span className="font-mono text-[11px] opacity-75">
                                                     key: <code className="bg-muted/60 px-1 py-0.5 rounded text-foreground/80">{attr.key}</code>
                                                 </span>
-                                                {attr.options && (
-                                                    <>
-                                                        <span className="opacity-40">•</span>
-                                                        <span className="text-[11px] truncate max-w-xs">
-                                                            Options: {attr.options}
-                                                        </span>
-                                                    </>
-                                                )}
+                                                {(() => {
+                                                    const summary = formatAttributeOptionsSummary(attr);
+                                                    return summary ? (
+                                                        <>
+                                                            <span className="opacity-40">•</span>
+                                                            <span className="text-[11px] truncate max-w-sm">
+                                                                {summary}
+                                                            </span>
+                                                        </>
+                                                    ) : null;
+                                                })()}
                                             </div>
                                         </div>
                                     </div>
