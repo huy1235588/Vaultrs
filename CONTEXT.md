@@ -67,3 +67,11 @@ _Avoid_: Preferences, Collection Config, App Settings
 - **Never use Tauri OS path resolvers** (`app.path().app_data_dir()`, `app_local_data_dir()`, `app_config_dir()`, `app_cache_dir()`, `app_log_dir()`) or `tauri_plugin_log`'s default `TargetKind::LogDir`.
 - **Explicit WebView2 data directory**: Windows in `tauri.conf.json` must use `"create": false` and be built programmatically via `WebviewWindowBuilder::from_config(...).data_directory(<exe_dir>/webview-data)` (with `WEBVIEW2_USER_DATA_FOLDER` also set before startup) so WebView2 never creates `EBWebView` under `AppData\Local`.
 - **Vault data co-location**: User vault data (`vaultrs.db` and `vault-storage/`) lives strictly inside the user-selected `vault_root_path`.
+
+## Project Status & Schema Policy (Greenfield Policy)
+
+- **Current stage:** Pre-launch / Greenfield — this is a brand-new project under active development with **no production data** and **no legacy `Vault`s** to preserve.
+- **Modify the base schema directly, NO migrations:** When changing the database structure, edit the base table/schema definitions directly for the cleanest architecture. Do **not** write data migration scripts for old schemas and do **not** retain deprecated columns or fields.
+- **Do NOT compromise architecture for backward compatibility:** Never pack new structured data into existing JSON columns (e.g., `collection_settings.appearance`) just to avoid creating a new table or altering columns. Prefer clean table separation, foreign keys, and explicit data boundaries from the start.
+- **Distinguish "Empty/Unconfigured State" from "Legacy Data":** Still handle cases where data has not yet been configured by the user (e.g., a newly created `Collection` without a layout configured), but do **not** write fallback logic or dual-read paths for "previous schema versions".
+- **When migrations begin:** Migration and backward-compatibility constraints only take effect after the official `v1.0` release and once this section is updated.
