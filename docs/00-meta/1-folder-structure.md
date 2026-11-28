@@ -91,14 +91,15 @@ docs/
 │   ├── 2-system-design.md       # Thiết kế hệ thống chi tiết
 │   └── 3-tech-stack.md          # Công nghệ sử dụng
 │
-├── 02-database/             # Database & storage
-│   ├── 1-overview.md            # Tổng quan database
-│   ├── 2-schema.md              # Schema chi tiết
-│   ├── 3-indexes.md             # Indexes & performance
-│   ├── 4-queries.md             # Queries
-│   ├── 5-migrations.md          # Migrations
-│   ├── 6-backup.md              # Backup & recovery
-│   └── 7-field-data-handling.md # JSON properties format
+├── 02-database/             # Database & storage (mỗi bảng 1 file)
+│   ├── overview.md              # Tổng quan database, ERD, pragmas, migrations
+│   ├── collections.md           # Bảng collections
+│   ├── collection-settings.md   # Bảng collection_settings
+│   ├── attributes.md            # Bảng attributes
+│   ├── items.md                 # Bảng items
+│   ├── items-fts.md             # Bảng ảo items_fts (FTS5)
+│   ├── assets.md                # Bảng assets & vault-storage
+│   └── item-assets.md           # Bảng item_assets (7 roles)
 │
 ├── 03-backend-rust/         # Tài liệu Backend Rust (chưa viết)
 ├── 04-frontend-react/       # Tài liệu Frontend React (chưa viết)

@@ -54,21 +54,18 @@ Sơ đồ và giải thích kiến trúc tổng quan của Vaultrs.
 
 ### 📁 02-database/ — Database & Storage
 
-Schema, format và cách lưu trữ dữ liệu.
+Tổng quan kiến trúc SQLite và đặc tả chi tiết cho từng bảng (mỗi bảng 1 file).
 
-| #   | Tài liệu                                                                          | Mô tả                                         |
-| --- | ---------------------------------------------------------------------------------- | ---------------------------------------------- |
-| 1   | [💾 Tổng quan Database](../02-database/1-overview.md)                               | SQLite, WAL mode, EAV + JSON, targets          |
-| 2   | [📋 Database Schema](../02-database/2-schema.md)                                   | DDL, columns, FTS5, schema diagram             |
-| 3   | [⚡ Indexes & Performance](../02-database/3-indexes.md)                             | Index strategy, query optimization             |
-| 4   | [🔍 Queries](../02-database/4-queries.md)                                          | Common queries, pagination, FTS5 search        |
-| 5   | [🔄 Migrations](../02-database/5-migrations.md)                                    | SeaORM migration quy trình                     |
-| 6   | [💾 Backup & Recovery](../02-database/6-backup.md)                                 | Backup strategies, restore                     |
-| 7   | [📊 Field Data Handling](../02-database/7-field-data-handling.md)                   | JSON properties format, field types            |
-| —   | [📋 Đặc tả Thiết kế Database](../02-database/database-design-specification.md)     | Entities, relationships, constraints, schema   |
-| —   | [🔗 Kiến trúc Nguồn Asset](../02-database/asset-source-architecture.md)            | LOCAL/REMOTE dual-source, cache, state machine |
-| —   | [🏷️ Hệ thống Multi-role Asset](../02-database/multi-role-asset-system.md)          | 7 role taxonomy, Singular/Plural constraints   |
-| —   | [⚙️ Thiết kế CollectionSettings](../02-database/collection-settings-design.md)     | JSON settings, default cover, validation       |
+| #   | Tài liệu                                                             | Mô tả                                                          |
+| --- | -------------------------------------------------------------------- | -------------------------------------------------------------- |
+| —   | [💾 Tổng quan Database](../02-database/overview.md)                  | ERD tổng thể, cấu hình SQLite WAL/pragmas, lịch sử migrations  |
+| 1   | [📂 Bảng `collections`](../02-database/collections.md)               | Metadata bộ sưu tập, cover/icon positioning, triggers          |
+| 2   | [⚙️ Bảng `collection_settings`](../02-database/collection-settings.md) | 3 nhóm JSON (`appearance`, `media`, `behavior`), default cover |
+| 3   | [🏷️ Bảng `attributes`](../02-database/attributes.md)                 | Định nghĩa custom fields (13 `FieldType`, gồm `reference`)     |
+| 4   | [📝 Bảng `items`](../02-database/items.md)                           | Bản ghi dữ liệu chính, JSON `properties`, keyset pagination    |
+| 5   | [🔍 Bảng ảo `items_fts`](../02-database/items-fts.md)                | FTS5 external-content index, 3 trigger đồng bộ, ranking        |
+| 6   | [🖼️ Bảng `assets`](../02-database/assets.md)                         | Media `LOCAL`/`REMOTE`, WebP thumbnail, `vault-storage/`       |
+| 7   | [🔗 Bảng `item_assets`](../02-database/item-assets.md)               | Liên kết Item ↔ Asset theo 7 vai trò (Singular & Plural)       |
 
 ---
 
@@ -161,7 +158,7 @@ Các file quan trọng ở thư mục gốc:
 | --------------------- | --------------- | -------- |
 | `00-meta/`            | ✅ Hoàn chỉnh   | 6 files — đã cập nhật khớp sản phẩm hiện tại (personal metadata vault). |
 | `01-architecture/`    | ✅ Có nội dung  | 3 files: overview, system-design, tech-stack. Thiếu data-flow và design-patterns. |
-| `02-database/`        | ✅ Đầy đủ       | 7 files: overview → schema → indexes → queries → migrations → backup → field-data-handling. |
+| `02-database/`        | ✅ Đầy đủ       | 8 files: `overview.md` + 7 file chi tiết cho từng bảng (`collections`, `collection-settings`, `attributes`, `items`, `items-fts`, `assets`, `item-assets`). |
 | `03-backend-rust/`    | ❌ Chưa có     | Chưa có file nào — viết khi bắt đầu implement. |
 | `04-frontend-react/`  | ❌ Chưa có     | Chưa có file nào — viết khi bắt đầu implement. |
 | `99-dev-notes/`       | ✅ Có          | `idea.md` — ý tưởng cũ (password manager) đã được archive. |

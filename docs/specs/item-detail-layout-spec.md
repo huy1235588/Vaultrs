@@ -4,9 +4,9 @@
 - **Phạm vi:** Hệ thống bố cục kéo thả cho màn hình Chi tiết Item (`Item Detail`), màn hình thiết kế trực quan (`Detail Layout Studio`), hệ thống nền đa lớp (`Layered Backdrop`), hành vi hiển thị danh sách Media/Reference, quy tắc trạng thái rỗng, đồng bộ chế độ Xem/Sửa, và cấu trúc lưu trữ trong `CollectionSettings`.
 - **Tài liệu nền tảng liên quan:**
   - [CONTEXT.md](../../CONTEXT.md) — Ngôn ngữ miền (Domain Glossary) và Chính sách Media / Lưu trữ
-  - [Đặc tả Thiết kế Database](../02-database/database-design-specification.md) — Kiến trúc EAV lai JSON và quy mô 10M+ Items
-  - [Thiết kế CollectionSettings](../02-database/collection-settings-design.md) — Cơ chế lưu cấu hình JSON mở rộng không cần migration
-  - [Hệ thống Multi-role Asset](../02-database/multi-role-asset-system.md) — Phân loại 7 vai trò Asset (Singular & Plural)
+  - [Tổng quan Database](../02-database/overview.md) — Kiến trúc EAV lai JSON và quy mô 10M+ Items
+  - [Bảng `collection_settings`](../02-database/collection-settings.md) — Cơ chế lưu cấu hình JSON mở rộng không cần migration
+  - [Bảng `item_assets`](../02-database/item-assets.md) — Phân loại 7 vai trò Asset (Singular & Plural)
 
 ---
 
@@ -454,7 +454,7 @@ stateDiagram-v2
 ## 9. Cấu trúc Dữ liệu Lưu trữ & Tương thích Ngược
 
 ### 9.1 Vị trí lưu trữ trong `CollectionSettings`
-Toàn bộ cấu hình bố cục trang chi tiết của một `Collection` được đặt gọn bên trong nhánh JSON `appearance` của bảng `collection_settings` (dưới khóa mở rộng `detail_layout`, mặc định là `null` khi chưa tùy chỉnh). Lựa chọn này kế thừa trọn vẹn kiến trúc tại [Thiết kế CollectionSettings](../02-database/collection-settings-design.md):
+Toàn bộ cấu hình bố cục trang chi tiết của một `Collection` được đặt gọn bên trong nhánh JSON `appearance` của bảng `collection_settings` (dưới khóa mở rộng `detail_layout`, mặc định là `null` khi chưa tùy chỉnh). Lựa chọn này kế thừa trọn vẹn kiến trúc tại [Bảng `collection_settings`](../02-database/collection-settings.md):
 - **Không cần thêm bảng mới và không cần chạy database migration** trên các `Vault` hiện có.
 - Được đọc 1 lần và lưu bộ nhớ đệm (`in-memory cache`) theo từng `Collection`, không phát sinh thêm bất kỳ truy vấn cơ sở dữ liệu nào khi chuyển qua lại giữa hàng ngàn `Item` trong cùng `Collection`.
 
