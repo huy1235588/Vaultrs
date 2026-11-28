@@ -1,11 +1,11 @@
 # Đặc tả Thiết kế: Tùy biến Bố cục Trang Chi tiết Item theo Collection (Customizable Item Detail Layout)
 
 - **Trạng thái:** Bản thảo Đặc tả Thiết kế (Design Specification — Chưa triển khai code)
-- **Phạm vi:** Hệ thống bố cục kéo thả cho màn hình Chi tiết Item (`Item Detail`), màn hình thiết kế trực quan (`Detail Layout Studio`), hệ thống nền đa lớp (`Layered Backdrop`), hành vi hiển thị danh sách Media/Reference, quy tắc trạng thái rỗng, đồng bộ chế độ Xem/Sửa, và cấu trúc lưu trữ trong `CollectionSettings`.
+- **Phạm vi:** Hệ thống bố cục kéo thả cho màn hình Chi tiết Item (`Item Detail`), màn hình thiết kế trực quan (`Detail Layout Studio`), hệ thống nền đa lớp (`Layered Backdrop`), hành vi hiển thị danh sách Media/Reference, quy tắc trạng thái rỗng, đồng bộ chế độ Xem/Sửa, và thiết kế lưu trữ trên bảng riêng `collection_detail_layouts`.
 - **Tài liệu nền tảng liên quan:**
-  - [CONTEXT.md](../../CONTEXT.md) — Ngôn ngữ miền (Domain Glossary) và Chính sách Media / Lưu trữ
+  - [CONTEXT.md](../../CONTEXT.md) — Ngôn ngữ miền (Domain Glossary), Chính sách Media/Lưu trữ và Chính sách Greenfield Schema
   - [Tổng quan Database](../02-database/overview.md) — Kiến trúc EAV lai JSON và quy mô 10M+ Items
-  - [Bảng `collection_settings`](../02-database/collection-settings.md) — Cơ chế lưu cấu hình JSON mở rộng không cần migration
+  - [Bảng `collection_settings`](../02-database/collection-settings.md) — Cấu hình cấp danh sách & Media của Collection (tách biệt với bố cục trang chi tiết)
   - [Bảng `item_assets`](../02-database/item-assets.md) — Phân loại 7 vai trò Asset (Singular & Plural)
 
 ---
@@ -23,7 +23,7 @@ Cách tiếp cận đồng phục này chưa đáp ứng được nhu cầu cá 
 ### 1.2 Nguyên tắc cốt lõi
 1. **Thiết kế thế nào, hiển thị và nhập liệu thế ấy:** Màn hình Xem chi tiết (`Detail View Mode`), màn hình Sửa chi tiết (`Detail Edit Mode`) và vùng Canvas xem thử trong trình thiết kế (`Detail Layout Studio`) sử dụng chung một mô hình dựng bố cục duy nhất.
 2. **Tự do cá tính nhưng giữ nhịp điệu thị giác:** Ưu tiên các mẫu tỉ lệ cột chuẩn, thang khoảng cách đồng bộ và bộ mẫu nền tuyển chọn làm mặc định; các thanh trượt tinh chỉnh chi tiết nằm ở lớp tùy chọn nâng cao để tránh làm vỡ bố cục ngoài ý muốn.
-3. **Không làm mất dữ liệu và không cần Migration cho dữ liệu cũ:** Bố cục chỉ lưu tham chiếu định danh tới các `Attribute` và `Asset Role`, hoàn toàn tách rời khỏi dữ liệu thực tế trên bảng `items`. Các `Collection` hiện có chưa từng cấu hình bố cục vẫn hiển thị ổn định theo mẫu mặc định tương đương giao diện hiện tại, và mọi `Attribute` mới tạo đều tự động xuất hiện trên trang.
+3. **Tách bạch tầng lưu trữ (Greenfield Schema) & An toàn khi chưa cấu hình:** Bố cục trang chi tiết được lưu ở bảng chuyên biệt `collection_detail_layouts` (quan hệ `1 – 0..1` với `collections`), tách hoàn toàn khỏi dữ liệu thực tế trên `items` và cấu hình duyệt danh sách trên `collection_settings`. Bố cục chỉ lưu tham chiếu định danh tới `Attribute` và `Asset Role`; một `Collection` mới tạo chưa có bản ghi bố cục sẽ tự động hiển thị theo mẫu mặc định chuẩn, và mọi `Attribute` mới tạo đều tự động xuất hiện trên trang.
 4. **Tuân thủ tuyệt đối chính sách Local-first & Portable của Vaultrs:** Không tải ngầm URL ảnh bên ngoài về ổ đĩa; tệp tải lên từ máy cục bộ lưu trong `vault-storage/` bằng đường dẫn tương đối; không ghi bất kỳ tệp cấu hình hay bộ nhớ đệm nào sang ổ hệ thống `C:\`.
 
 ### 1.3 Phạm vi tạm hoãn (Out of Scope ở phiên bản đầu)
@@ -311,31 +311,31 @@ Ngoài ra, mọi khối Trường dữ liệu đều có tùy chọn **Cách hi�
 | **Ngăn Tab trong `Khung Tab`** | Ngăn Tab nào có toàn bộ nội dung bên trong đều rỗng thì **tự động ẩn nhãn Tab đó** trên thanh chuyển Tab ở `Detail View Mode` (tự động kích hoạt ngăn Tab đầu tiên có dữ liệu). Nếu mọi ngăn Tab đều rỗng thì ẩn toàn bộ `Khung Tab`. | Luôn hiển thị đầy đủ tất cả các ngăn Tab đã thiết kế để người dùng chuyển qua lại nhập liệu. | Tự động. |
 | **Cột của `Hàng` (`Row Column`)** | **Mặc định giữ nguyên tỉ lệ chia cột** đã thiết kế ngay cả khi một cột bị trống hoàn toàn (ví dụ ở Hàng `Cover 25% \| Thông tin 75%`, nếu Item không có Cover thì cột chữ vẫn giữ bề rộng `75%`, không tự giãn bè ra toàn trang gây lạ mắt). | Luôn giữ đúng tỉ lệ cột vì các khối nhập liệu bên trong luôn hiển thị. | Công tắc **`Thu cột trống`** trên từng `Hàng` (**mặc định: TẮT**). Khi bật, cột nào có mọi `Khung` bên trong đều bị ẩn sẽ nhường phần chiều rộng của nó cho các cột còn lại trong cùng `Hàng`. |
 
-### 6.2 Vòng đời Đồng bộ giữa `Manage Fields` và `detail_layout`
+### 6.2 Vòng đời Đồng bộ giữa `Manage Fields` và `collection_detail_layouts`
 
 ```mermaid
 flowchart LR
     ATTRS["Danh sách Attributes hiện có\ncủa Collection trong DB"]
-    LAYOUT["Cây bố cục detail_layout\n(Lưu tham chiếu attribute_id)"]
-    HIDDEN["Danh sách hidden_attribute_ids\n(Người dùng chủ động ẩn khỏi trang)"]
+    LAYOUT["Bản ghi collection_detail_layouts.rows\n(Lưu tham chiếu attribute_id)"]
+    HIDDEN["Cột hidden_attribute_ids\n(Người dùng chủ động ẩn khỏi trang)"]
 
     ATTRS --> DIFF{"Đối chiếu khi Render\nhoặc mở Studio"}
     LAYOUT --> DIFF
     HIDDEN --> DIFF
 
-    DIFF -->|"Có trong detail_layout\nvà tồn tại trong DB"| RENDER_PLACED["Render tại đúng vị trí\nđã kéo thả"]
-    DIFF -->|"Chưa có trong detail_layout\nvà KHÔNG nằm trong hidden"| RENDER_FALLBACK["Tự động gom vào Khung\n'Trường khác' ở cuối trang\n(Hiện nhãn 'Mới' trong Studio)"]
+    DIFF -->|"Có trong rows\nvà tồn tại trong DB"| RENDER_PLACED["Render tại đúng vị trí\nđã kéo thả"]
+    DIFF -->|"Chưa có trong rows\nvà KHÔNG nằm trong hidden"| RENDER_FALLBACK["Tự động gom vào Khung\n'Trường khác' ở cuối trang\n(Hiện nhãn 'Mới' trong Studio)"]
     DIFF -->|"Nằm trong hidden_attribute_ids"| SKIP_VIEW["Ẩn ở View & Layout Edit\n(Vẫn sửa được ở 'Form nhanh')"]
     DIFF -->|"Node trong layout trỏ tới\nattribute_id không còn tồn tại"| CLEANUP["Bỏ qua an toàn khi Render &\nTự dọn sạch khi xóa Attribute"]
 ```
 
 1. **Khi thêm `Attribute` mới sau khi đã thiết kế bố cục:**
-   - Trường mới **không bao giờ bị giấu kín chờ kéo thả**. Vì `attribute_id` mới chưa xuất hiện trong `detail_layout` và chưa nằm trong `hidden_attribute_ids`, bộ dựng giao diện tự động gom toàn bộ các trường chưa đặt vào một `Khung` mặc định mang tiêu đề **"Trường khác"** ở dưới cùng của trang (tuân thủ cùng quy tắc: nếu các trường mới này đều chưa có dữ liệu trên Item đang xem thì khung *"Trường khác"* tự ẩn ở `Detail View Mode`, còn khi bấm `Edit` thì hiện ngay ở cuối trang để nhập).
+   - Trường mới **không bao giờ bị giấu kín chờ kéo thả**. Vì `attribute_id` mới chưa xuất hiện trong `rows` và chưa nằm trong `hidden_attribute_ids`, bộ dựng giao diện tự động gom toàn bộ các trường chưa đặt vào một `Khung` mặc định mang tiêu đề **"Trường khác"** ở dưới cùng của trang (tuân thủ cùng quy tắc: nếu các trường mới này đều chưa có dữ liệu trên Item đang xem thì khung *"Trường khác"* tự ẩn ở `Detail View Mode`, còn khi bấm `Edit` thì hiện ngay ở cuối trang để nhập).
    - Khi người dùng mở `Detail Layout Studio`, các trường này xuất hiện nổi bật ở đầu khay `Dữ liệu` kèm huy hiệu **`Mới`**. Người dùng có thể kéo chúng vào bất kỳ vị trí nào trên trang, hoặc chủ động bấm **"Ẩn khỏi trang"** (đưa ID vào `hidden_attribute_ids` — dữ liệu trong `items.properties` vẫn được bảo toàn nguyên vẹn).
 2. **Khi xóa một `Attribute` trong `Manage Fields`:**
-   - Ngay trong cùng thao tác xóa trường dữ liệu, tầng dịch vụ tự động quét và loại bỏ mọi nút tham chiếu tới `attribute_id` vừa xóa khỏi `detail_layout` và `hidden_attribute_ids` của `Collection` đó (nếu một `Khung` chỉ chứa duy nhất trường vừa xóa và không có tiêu đề/khối nào khác thì dọn luôn `Khung` rỗng đó).
-3. **Khi `Collection` cũ chưa từng mở `Studio` (`detail_layout = null`):**
-   - Hệ thống tự động dựng theo **Mẫu Bố cục Mặc định Chuẩn** khớp với giao diện hiện hành: một `Hàng` tỉ lệ `67% / 33%` trong đó Cột 1 chứa `Item Cover`, `Tiêu đề Item`, đường phân cách và toàn bộ `Attributes` theo `display_order`; Cột 2 chứa thẻ `Thông tin hệ thống` và thẻ `Liên kết ngược`. Không cần chạy bất kỳ tác vụ chuyển đổi dữ liệu nào cho các `Vault` hiện có.
+   - Ngay trong cùng thao tác xóa trường dữ liệu, tầng dịch vụ tự động quét bản ghi `collection_detail_layouts` tương ứng (nếu có) để loại bỏ mọi nút tham chiếu tới `attribute_id` vừa xóa khỏi `rows` và `hidden_attribute_ids` (nếu một `Khung` chỉ chứa duy nhất trường vừa xóa và không có tiêu đề/khối nào khác thì dọn luôn `Khung` rỗng đó).
+3. **Trạng thái chưa cấu hình (Unconfigured State — chưa có bản ghi trong `collection_detail_layouts`):**
+   - Khi một `Collection` mới tạo hoặc chưa từng tùy chỉnh bố cục (truy vấn `collection_detail_layouts WHERE collection_id = ?` trả về `None`), hệ thống tự động dựng theo **Mẫu Bố cục Mặc định Chuẩn** khớp với giao diện hiện hành: một `Hàng` tỉ lệ `67% / 33%` trong đó Cột 1 chứa `Item Cover`, `Tiêu đề Item`, đường phân cách và toàn bộ `Attributes` theo `display_order`; Cột 2 chứa thẻ `Thông tin hệ thống` và thẻ `Liên kết ngược`.
 
 ---
 
@@ -444,182 +444,234 @@ stateDiagram-v2
    - Khi áp dụng một mẫu lên `Collection` đã có bố cục tùy chỉnh, hệ thống hiển thị hộp xác nhận rõ ràng đồng thời lưu trọn trạng thái trước đó vào lịch sử **`Hoàn tác (Undo)`** để có thể quay lại chỉ bằng 1 cú nhấp (`Ctrl+Z`).
    - Mọi `Attribute` của `Collection` không khớp sẵn vào các vị trí gợi ý của mẫu sẽ **tự động rơi về danh sách *Chưa đặt / Trường khác*** chứ không bao giờ bị xóa hay ẩn mất.
 2. **Đặt lại về mặc định (`Reset to Default`):**
-   - Cho phép xóa cấu hình `detail_layout` tùy chỉnh (sau hộp thoại xác nhận) để đưa `Collection` quay về bố cục chuẩn mặc định của hệ thống; đồng thời làm sạch `hidden_attribute_ids` để toàn bộ trường hiện lại đầy đủ.
+   - Cho phép xóa bản ghi bố cục của `Collection` khỏi bảng `collection_detail_layouts` (sau hộp thoại xác nhận) để đưa `Collection` quay về trạng thái chưa cấu hình (sử dụng bố cục chuẩn mặc định của hệ thống và tự động hiện lại toàn bộ trường đã từng ẩn).
 3. **Lịch sử `Undo / Redo` & Tự lưu bản nháp phiên làm việc (`Draft Auto-recovery`):**
    - Hỗ trợ hoàn tác / làm lại nhiều bước (`Ctrl+Z` / `Ctrl+Y`) cho mọi thao tác kéo thả, đổi tỉ lệ cột, chỉnh nền và thuộc tính khối trong suốt phiên mở `Studio`.
    - Trong lúc đang chỉnh sửa chưa bấm `Lưu`, bản nháp bố cục được ghi nhớ tạm ở bộ nhớ phiên cục bộ theo `collection_id`; nếu ứng dụng tắt đột ngột, lần mở `Studio` kế tiếp sẽ hiển thị thanh hỏi *"Khôi phục bản nháp chưa lưu lần trước hay Bỏ qua?"*. Khi người dùng chủ động điều hướng thoát khỏi `Studio` lúc đang có thay đổi, hộp thoại `UnsavedChangesDialog` sẽ chặn lại để hỏi *Lưu và thoát / Hủy thay đổi / Ở lại*.
 
 ---
 
-## 9. Cấu trúc Dữ liệu Lưu trữ & Tương thích Ngược
+## 9. Thiết kế Lưu trữ Cơ sở Dữ liệu (Bảng riêng `collection_detail_layouts`)
 
-### 9.1 Vị trí lưu trữ trong `CollectionSettings`
-Toàn bộ cấu hình bố cục trang chi tiết của một `Collection` được đặt gọn bên trong nhánh JSON `appearance` của bảng `collection_settings` (dưới khóa mở rộng `detail_layout`, mặc định là `null` khi chưa tùy chỉnh). Lựa chọn này kế thừa trọn vẹn kiến trúc tại [Bảng `collection_settings`](../02-database/collection-settings.md):
-- **Không cần thêm bảng mới và không cần chạy database migration** trên các `Vault` hiện có.
-- Được đọc 1 lần và lưu bộ nhớ đệm (`in-memory cache`) theo từng `Collection`, không phát sinh thêm bất kỳ truy vấn cơ sở dữ liệu nào khi chuyển qua lại giữa hàng ngàn `Item` trong cùng `Collection`.
+### 9.1 Quyết định Kiến trúc: Tách bảng riêng thay vì đặt trong `collection_settings.appearance`
+Tuân thủ **Chính sách Greenfield Schema** tại [CONTEXT.md](../../CONTEXT.md) (dự án pre-launch, không có dữ liệu production hay `Vault` cũ cần tương thích ngược), cấu hình bố cục trang chi tiết được thiết kế thành **bảng riêng `collection_detail_layouts`** thay vì nhồi nhét vào cột JSON `collection_settings.appearance`:
 
-### 9.2 Minh họa Cấu trúc Khái niệm của `detail_layout`
+1. **Tách biệt phạm vi & tối ưu I/O (`Separation of Concerns`):** `collection_settings` chỉ chứa cấu hình gọn nhẹ cấp danh sách (`Grid` / `Table`, kích thước card, sắp xếp mặc định, quyền Media) được đọc thường xuyên khi mở và duyệt Collection. `collection_detail_layouts` chứa cây bố cục lớn (có thể vài chục KB) và **chỉ cần truy vấn khi mở trang `Item Detail` hoặc `Detail Layout Studio`**.
+2. **Biểu diễn tự nhiên trạng thái chưa cấu hình (`1 – 0..1`):** Quan hệ giữa `collections` và `collection_detail_layouts` là `1 – 0..1`. Một `Collection` chưa tùy biến bố cục đơn giản là chưa có bản ghi nào trong bảng; thao tác `Reset to Default` chỉ là một lệnh `DELETE` sạch sẽ.
+3. **Vòng đời & `updated_at` độc lập:** Tinh chỉnh bố cục trong `Studio` chỉ cập nhật `collection_detail_layouts.updated_at`, không làm nhiễu `collection_settings.updated_at` hay `collections.updated_at`.
+4. **Ràng buộc toàn vẹn & mở rộng về sau:** Khoá ngoại `collection_id REFERENCES collections(id) ON DELETE CASCADE` tự động dọn sạch bố cục khi xoá Collection. Nếu tương lai cần hỗ trợ nhiều mẫu bố cục cho cùng một Collection (Layout Presets per Collection), chỉ cần bỏ ràng buộc `UNIQUE` trên `collection_id` và thêm cột `name` + `is_active`.
+5. **Vì sao không tách tiếp `rows / columns / frames / blocks` thành 5–6 bảng con:** Cây bố cục luôn được đọc và ghi nguyên khối (atomic document) theo từng `Collection`, không bao giờ JOIN với bảng `items` trong SQL. Tách thành 5–6 bảng quan hệ chỉ làm tăng số lần JOIN khi đọc và phức tạp hoá transaction sắp xếp khi kéo thả mà không mang lại lợi ích truy vấn.
 
-> *Lưu ý: Khối JSON dưới đây chỉ minh họa hình dáng dữ liệu khái niệm (conceptual data shape) phục vụ đặc tả thiết kế.*
+```mermaid
+erDiagram
+    collections ||--o| collection_detail_layouts : "1 - 0..1 (CASCADE)"
+    collections {
+        INTEGER id PK
+        TEXT name
+        TEXT slug
+    }
+    collection_detail_layouts {
+        INTEGER id PK
+        INTEGER collection_id FK "UNIQUE"
+        TEXT max_width
+        TEXT spacing_preset
+        TEXT custom_spacing "JSON nullable"
+        TEXT backdrop "JSON"
+        INTEGER title_hidden_on_canvas
+        TEXT hidden_attribute_ids "JSON array"
+        TEXT rows "JSON tree"
+        INTEGER created_at
+        INTEGER updated_at
+    }
+```
+
+### 9.2 Schema Bảng `collection_detail_layouts` & Bổ sung trên `item_assets`
+
+#### A. Bảng `collection_detail_layouts`
+
+| Cột | Kiểu SQLite | Bắt buộc | Mặc định | Mô tả |
+| --- | --- | :------: | --- | --- |
+| `id` | `INTEGER` | ✔ | `AUTOINCREMENT` | Khoá chính tự tăng |
+| `collection_id` | `INTEGER` | ✔ | — | FK → `collections(id)` (`ON DELETE CASCADE`), **UNIQUE** (đảm bảo quan hệ `1 – 0..1`) |
+| `max_width` | `TEXT` | ✔ | `'STANDARD'` | `FOCUSED` \| `STANDARD` \| `WIDE` \| `FULL` |
+| `spacing_preset` | `TEXT` | ✔ | `'DEFAULT'` | `COMPACT` \| `DEFAULT` \| `SPACIOUS` \| `CUSTOM` |
+| `custom_spacing` | `TEXT` | | `NULL` | JSON `{ page_padding_px, row_gap_px, frame_padding_px, block_gap_px }` — chỉ có giá trị khi `spacing_preset = 'CUSTOM'` |
+| `backdrop` | `TEXT` | ✔ | *(Flat preset JSON)* | JSON cấu hình nền đa lớp (`preset`, `image_enabled`, `collection_bg_path`, focal/zoom, `mode`, `blur_px`, `scrim_opacity`, `tint_mode`, `fallback_tint_gradient`, `tint_intensity`) |
+| `title_hidden_on_canvas` | `INTEGER` | ✔ | `0` | Boolean (`0` = hiện, `1` = ẩn khối Tiêu đề trên thân trang ở `Detail View Mode`) |
+| `hidden_attribute_ids` | `TEXT` | ✔ | `'[]'` | JSON array `number[]` chứa các `attribute_id` bị người dùng chủ động ẩn khỏi trang |
+| `rows` | `TEXT` | ✔ | `'[]'` | JSON array lưu cây bố cục 4 cấp (`Row → Column → Frame → (Tabs) → Block`) |
+| `created_at` | `INTEGER` | ✔ | `strftime('%s', 'now')` | Unix timestamp (giây) thời điểm tạo |
+| `updated_at` | `INTEGER` | ✔ | `strftime('%s', 'now')` | Unix timestamp (giây), tự động cập nhật qua trigger `update_collection_detail_layouts_updated_at` |
+
+* **Indexes & Triggers:**
+  * Unique index `idx_collection_detail_layouts_collection` trên `collection_id`.
+  * Trigger `update_collection_detail_layouts_updated_at` (`AFTER UPDATE ON collection_detail_layouts`) cập nhật `updated_at = strftime('%s', 'now')`.
+* **Lưu trữ & Caching ở tầng ứng dụng:** Đọc theo `collection_id` khi mở `Item Detail` hoặc `Detail Layout Studio` (có thể cache theo `collection_id` trên frontend/backend và invalidate khi lưu hoặc `Reset to Default`), không làm tăng tải cho các truy vấn danh sách `Collection`.
+
+#### B. Bổ sung cột tâm ảnh trên bảng `item_assets` (cho `BACKGROUND` riêng của từng Item)
+Để thực thi yêu cầu ở mục **4.3.B** (*ảnh `BACKGROUND` riêng của từng `Item` có tâm ảnh độc lập, không dùng chung tâm ảnh của `Collection`*), bổ sung trực tiếp hai cột nullable vào schema gốc của bảng [`item_assets`](../02-database/item-assets.md):
+- `focal_x` (`INTEGER`, `NULL` — giá trị `0–100`, mặc định hiển thị `50`)
+- `focal_y` (`INTEGER`, `NULL` — giá trị `0–100`, mặc định hiển thị `50`)
+
+### 9.3 Minh họa Dữ liệu Các Cột JSON (`backdrop` và `rows`)
+
+> *Lưu ý: Các khối JSON dưới đây minh họa cấu trúc dữ liệu lưu trong cột `backdrop` và cột `rows` của một dòng `collection_detail_layouts`.*
+
+**Cột `backdrop`:**
 
 ```json
 {
-  "version": 1,
-  "page": {
-    "max_width": "STANDARD",
-    "spacing_preset": "DEFAULT",
-    "custom_spacing": null,
-    "backdrop": {
-      "preset": "CINEMATIC",
-      "image_enabled": true,
-      "collection_bg_path": "vault-storage/collections/backdrop-movies.webp",
-      "collection_bg_focal_x": 50,
-      "collection_bg_focal_y": 35,
-      "collection_bg_zoom": 100,
-      "mode": "HERO_FADE",
-      "blur_px": 8,
-      "scrim_opacity": 65,
-      "tint_mode": "DYNAMIC_ITEM",
-      "fallback_tint_gradient": "crimson",
-      "tint_intensity": 18
-    }
-  },
-  "hidden_attribute_ids": [19],
-  "title_hidden_on_canvas": false,
-  "rows": [
-    {
-      "id": "row_hero",
-      "preset": "33_67",
-      "collapse_empty_columns": false,
-      "columns": [
-        {
-          "id": "col_poster",
-          "span": 4,
-          "stack_order": 2,
-          "frames": [
-            {
-              "id": "frm_cover",
-              "style": "GHOST",
-              "behavior": "STATIC",
-              "inner_columns": 1,
-              "padding_override": 0,
-              "blocks": [
-                {
-                  "id": "blk_cover",
-                  "kind": "MEDIA_ROLE",
-                  "role": "COVER",
-                  "keep_placeholder_when_empty": true
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "col_summary",
-          "span": 8,
-          "stack_order": 1,
-          "frames": [
-            {
-              "id": "frm_header",
-              "style": "GHOST",
-              "behavior": "STATIC",
-              "inner_columns": 1,
-              "blocks": [
-                {
-                  "id": "blk_title",
-                  "kind": "SYSTEM_TITLE",
-                  "size": "HERO",
-                  "show_item_logo": true
-                }
-              ]
-            },
-            {
-              "id": "frm_quick_stats",
-              "title": "Thông tin chính",
-              "style": "CARD",
-              "behavior": "STATIC",
-              "inner_columns": 2,
-              "blocks": [
-                {
-                  "id": "blk_attr_year",
-                  "kind": "ATTRIBUTE",
-                  "attribute_id": 12,
-                  "display_variant": "NUMBER",
-                  "label_placement": "STACKED",
-                  "keep_placeholder_when_empty": true
-                },
-                {
-                  "id": "blk_attr_rating",
-                  "kind": "ATTRIBUTE",
-                  "attribute_id": 14,
-                  "display_variant": "STAR_RATING_5",
-                  "label_placement": "STACKED",
-                  "quick_interact": true,
-                  "keep_placeholder_when_empty": true
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "row_media",
-      "preset": "100",
-      "collapse_empty_columns": false,
-      "columns": [
-        {
-          "id": "col_gallery",
-          "span": 12,
-          "stack_order": 1,
-          "frames": [
-            {
-              "id": "frm_gallery",
-              "title": "Hình ảnh & Hậu trường",
-              "style": "OUTLINED",
-              "behavior": "TABBED",
-              "tabs": [
-                {
-                  "id": "tab_stills",
-                  "label": "Gallery",
-                  "inner_columns": 1,
-                  "blocks": [
-                    {
-                      "id": "blk_gallery",
-                      "kind": "MEDIA_ROLE",
-                      "role": "GALLERY",
-                      "list_mode": "CAROUSEL",
-                      "row_height_px": 200,
-                      "aspect_ratio": "ORIGINAL"
-                    }
-                  ]
-                },
-                {
-                  "id": "tab_cast",
-                  "label": "Diễn viên",
-                  "inner_columns": 1,
-                  "blocks": [
-                    {
-                      "id": "blk_cast_ref",
-                      "kind": "ATTRIBUTE",
-                      "attribute_id": 18,
-                      "display_variant": "REFERENCE_GRID",
-                      "initial_rows": 2
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    }
-  ]
+  "preset": "CINEMATIC",
+  "image_enabled": true,
+  "collection_bg_path": "collections/backdrop-movies.webp",
+  "collection_bg_focal_x": 50,
+  "collection_bg_focal_y": 35,
+  "collection_bg_zoom": 100,
+  "mode": "HERO_FADE",
+  "blur_px": 8,
+  "scrim_opacity": 65,
+  "tint_mode": "DYNAMIC_ITEM",
+  "fallback_tint_gradient": "crimson",
+  "tint_intensity": 18
 }
 ```
 
-### 9.3 Quy tắc Kiểm tra Tính hợp lệ (`Validation Invariants`)
-Khi lưu cấu hình `detail_layout` ở tầng ứng dụng, dịch vụ thực thi các quy tắc kiểm tra bắt buộc sau:
+**Cột `rows`:**
+
+```json
+[
+  {
+    "id": "row_hero",
+    "preset": "33_67",
+    "collapse_empty_columns": false,
+    "columns": [
+      {
+        "id": "col_poster",
+        "span": 4,
+        "stack_order": 2,
+        "frames": [
+          {
+            "id": "frm_cover",
+            "style": "GHOST",
+            "behavior": "STATIC",
+            "inner_columns": 1,
+            "padding_override": 0,
+            "blocks": [
+              {
+                "id": "blk_cover",
+                "kind": "MEDIA_ROLE",
+                "role": "COVER",
+                "keep_placeholder_when_empty": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "col_summary",
+        "span": 8,
+        "stack_order": 1,
+        "frames": [
+          {
+            "id": "frm_header",
+            "style": "GHOST",
+            "behavior": "STATIC",
+            "inner_columns": 1,
+            "blocks": [
+              {
+                "id": "blk_title",
+                "kind": "SYSTEM_TITLE",
+                "size": "HERO",
+                "show_item_logo": true
+              }
+            ]
+          },
+          {
+            "id": "frm_quick_stats",
+            "title": "Thông tin chính",
+            "style": "CARD",
+            "behavior": "STATIC",
+            "inner_columns": 2,
+            "blocks": [
+              {
+                "id": "blk_attr_year",
+                "kind": "ATTRIBUTE",
+                "attribute_id": 12,
+                "display_variant": "NUMBER",
+                "label_placement": "STACKED",
+                "keep_placeholder_when_empty": true
+              },
+              {
+                "id": "blk_attr_rating",
+                "kind": "ATTRIBUTE",
+                "attribute_id": 14,
+                "display_variant": "STAR_RATING_5",
+                "label_placement": "STACKED",
+                "quick_interact": true,
+                "keep_placeholder_when_empty": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "row_media",
+    "preset": "100",
+    "collapse_empty_columns": false,
+    "columns": [
+      {
+        "id": "col_gallery",
+        "span": 12,
+        "stack_order": 1,
+        "frames": [
+          {
+            "id": "frm_gallery",
+            "title": "Hình ảnh & Hậu trường",
+            "style": "OUTLINED",
+            "behavior": "TABBED",
+            "tabs": [
+              {
+                "id": "tab_stills",
+                "label": "Gallery",
+                "inner_columns": 1,
+                "blocks": [
+                  {
+                    "id": "blk_gallery",
+                    "kind": "MEDIA_ROLE",
+                    "role": "GALLERY",
+                    "list_mode": "CAROUSEL",
+                    "row_height_px": 200,
+                    "aspect_ratio": "ORIGINAL"
+                  }
+                ]
+              },
+              {
+                "id": "tab_cast",
+                "label": "Diễn viên",
+                "inner_columns": 1,
+                "blocks": [
+                  {
+                    "id": "blk_cast_ref",
+                    "kind": "ATTRIBUTE",
+                    "attribute_id": 18,
+                    "display_variant": "REFERENCE_GRID",
+                    "initial_rows": 2
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]
+```
+
+### 9.4 Quy tắc Kiểm tra Tính hợp lệ (`Validation Invariants`)
+Khi lưu bản ghi `collection_detail_layouts` ở tầng dịch vụ, hệ thống thực thi nghiêm ngặt các quy tắc kiểm tra sau (không có fallback cho schema cũ trước `v1.0`):
 1. **Tổng độ rộng và ngưỡng tối thiểu cột của mỗi `Hàng` (đồng nhất tuyệt đối với mục 3.1):**
    - Số lượng cột `N ∈ {1, 2, 3, 4}` và tổng $\sum_{k=0}^{N-1} \text{span}_k = 12$ (mỗi `span` là số nguyên dương).
    - Giới hạn `span` tối thiểu phụ thuộc vào số cột `N` của `Hàng`:
@@ -628,5 +680,5 @@ Khi lưu cấu hình `detail_layout` ở tầng ứng dụng, dịch vụ thực
      - Nếu `N ∈ {3, 4}`: bắt buộc mỗi cột có **`span >= 2`**.
 2. **Không trùng lặp trường dữ liệu trên cùng một trang:** Mỗi `attribute_id` chỉ được xuất hiện **tối đa 1 lần** trong toàn bộ cây `rows` (và không đồng thời nằm trong cả `rows` lẫn `hidden_attribute_ids`).
 3. **Không lồng `Khung` quá độ sâu quy định:** Bên trong `blocks` của `Khung` (hoặc của từng ngăn `tabs`) chỉ chấp nhận các phần tử cấp `Khối` (`ATTRIBUTE`, `MEDIA_ROLE`, `SYSTEM_*`, `DECORATIVE_*`), từ chối mọi cấu trúc lồng `Frame` hoặc `Row` bên trong `Frame`.
-4. **Tính di động của đường dẫn ảnh nền Collection (`collection_bg_path`):** Chỉ chấp nhận đường dẫn tương đối bên trong `vault-storage/` hoặc chuỗi URL `http://` / `https://` hợp lệ; từ chối mọi đường dẫn tuyệt đối của hệ điều hành để bảo toàn tính di động của `Vault`.
-5. **Khả năng chịu lỗi tiến/lùi phiên bản (`Forward/Backward Resilience`):** Trường `version` ở gốc `detail_layout` phục vụ nâng cấp cấu trúc về sau; mọi thuộc tính thiếu khi đọc JSON cũ đều tự điền giá trị mặc định an toàn mà không làm hỏng giao diện hiển thị.
+4. **Tính di động của đường dẫn ảnh nền Collection (`collection_bg_path`):** Chỉ chấp nhận đường dẫn tương đối bên trong `vault-storage/` (ví dụ `collections/<uuid>.<ext>`) hoặc chuỗi URL `http://` / `https://` nguyên văn (không tải về đĩa); từ chối mọi đường dẫn tuyệt đối của hệ điều hành.
+5. **Khớp phạm vi enum & giá trị biên:** Kiểm tra `max_width`, `spacing_preset`, `custom_spacing` (chỉ hợp lệ khi `spacing_preset = 'CUSTOM'`), và clamp các thông số số học (`blur_px`, `scrim_opacity`, `tint_intensity`, `focal_x/y`, `zoom`) về đúng miền an toàn.
