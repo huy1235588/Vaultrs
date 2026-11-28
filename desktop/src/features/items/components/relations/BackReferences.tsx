@@ -6,7 +6,7 @@ import { ArrowUpRight, GitBranch, Loader2 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { useItem } from "@/core/context/ItemContext";
 import { resolveAssetUrlSync } from "@/core/utils/assetResolver";
-import { CollectionIcon } from "@/features/collections";
+import { CollectionIcon } from "@/features/collections/components/CollectionIcon";
 import { cn } from "@/lib/utils";
 import * as relationService from "../../api/relationService";
 import * as assetService from "../../api/assetService";

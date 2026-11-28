@@ -109,7 +109,7 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
         ? (selectedCollection.item_count ?? effectiveTotal)
         : effectiveTotal;
     const showItemCovers = Boolean(
-        settings ? settings.media.media_enabled && settings.media.cover_enabled : false,
+        settings ? settings.media.media_enabled && settings.media.cover_enabled : true,
     );
 
     return (
@@ -153,6 +153,7 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
                         sortField={sortField}
                         sortOrder={sortOrder}
                         filterTitle={debouncedFilter}
+                        showItemCovers={showItemCovers}
                         showTitleOnCard={showTitleOnCard}
                         showPropertiesOnCard={showPropertiesOnCard}
                         showDateOnCard={showDateOnCard}
@@ -204,6 +205,7 @@ function CollectionPage({ onAddItemRef, onOpenSettingsRef }: CollectionPageProps
                 onOpenChange={setViewOptionsOpen}
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}
+                showItemCovers={showItemCovers}
                 cardWidth={cardWidth}
                 onCardWidthChange={setCardWidth}
                 cardHeight={cardHeight}

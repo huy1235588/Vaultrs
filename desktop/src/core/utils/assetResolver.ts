@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { getVaultStorageDir } from "@/features/vault";
+import { getVaultStorageDir } from "@/features/vault/api/appSettingsService";
 
 let cachedVaultRoot: string | null = null;
 

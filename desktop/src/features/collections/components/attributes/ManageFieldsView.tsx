@@ -12,6 +12,7 @@ import {
     Pencil,
     Plus,
     Search,
+    Settings2,
     Sliders,
     Trash2,
     X,
@@ -109,10 +110,22 @@ export function ManageFieldsView() {
                         </div>
                     </div>
 
-                    <Button onClick={() => setCreateOpen(true)} className="gap-1.5 shrink-0 shadow-sm">
-                        <Plus className="size-4" />
-                        Add Field
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setActiveSubView("settings")}
+                            className="gap-1.5 text-xs"
+                        >
+                            <Settings2 className="size-3.5" />
+                            Collection Settings
+                        </Button>
+                        <Button onClick={() => setCreateOpen(true)} size="sm" className="gap-1.5 shrink-0 shadow-sm">
+                            <Plus className="size-4" />
+                            Add Field
+                        </Button>
+                    </div>
                 </div>
             </div>
 

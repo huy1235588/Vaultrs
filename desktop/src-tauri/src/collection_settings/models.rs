@@ -96,7 +96,7 @@ impl Default for AppearanceSettings {
 /// Media settings — media feature configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MediaSettings {
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub media_enabled: bool,
     #[serde(default = "default_true")]
     pub cover_enabled: bool,
@@ -123,7 +123,7 @@ fn default_allowed_roles() -> Vec<String> {
 impl Default for MediaSettings {
     fn default() -> Self {
         Self {
-            media_enabled: false,
+            media_enabled: true,
             cover_enabled: true,
             default_cover_mode: default_cover_mode(),
             default_cover_asset_id: None,

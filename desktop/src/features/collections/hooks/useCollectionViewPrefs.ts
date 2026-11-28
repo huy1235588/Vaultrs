@@ -12,7 +12,9 @@ import {
     getDefaultVisibleAttributeKeys,
 } from "../constants/viewOptionsConfig";
 import type {
+    AppearanceSettings,
     Attribute,
+    BehaviorSettings,
     CardAspectPreset,
     CollectionSettings,
     CollectionViewPrefs,
@@ -102,6 +104,71 @@ function readPrefs(collectionId: number): CollectionViewPrefs | undefined {
 function savePrefs(collectionId: number, prefs: CollectionViewPrefs) {
     const all = readAllPrefs();
     all[String(collectionId)] = prefs;
+    writeAllPrefs(all);
+}
+
+/**
+ * Synchronize saved localStorage view preferences when collection-level
+ * default Appearance or Behavior settings are updated in Collection Settings.
+ */
+export function syncCollectionDefaultPrefs(
+    collectionId: number,
+    appearance: AppearanceSettings,
+    behavior: BehaviorSettings,
+) {
+    const all = readAllPrefs();
+    const existing = all[String(collectionId)];
+    if (!existing) return;
+
+    const viewMode: ViewMode =
+        appearance.default_view_mode === "GRID" ? "grid" : "table";
+    const cardSize =
+        (appearance.card_size as "SMALL" | "MEDIUM" | "LARGE") ?? "MEDIUM";
+    const cardWidth =
+        cardSize === "SMALL" ? 160 : cardSize === "LARGE" ? 260 : 200;
+
+    const validAspects: CardAspectPreset[] = [
+        "poster",
+        "book",
+        "square",
+        "landscape",
+        "video",
+        "custom",
+    ];
+    const configuredAspect = appearance.card_aspect_ratio;
+    const aspectPreset: CardAspectPreset =
+        configuredAspect && validAspects.includes(configuredAspect)
+            ? configuredAspect
+            : "poster";
+
+    const defaultHeight =
+        cardSize === "SMALL" ? 220 : cardSize === "LARGE" ? 360 : 280;
+    const cardHeight = calculateHeightFromAspect(
+        cardWidth,
+        aspectPreset,
+        defaultHeight,
+    );
+
+    const sortField: SortField = ["title", "created_at", "updated_at"].includes(
+        behavior.default_sort_field,
+    )
+        ? (behavior.default_sort_field as SortField)
+        : "created_at";
+    const sortOrder: SortOrder =
+        behavior.default_sort_order === "ASC" ? "ASC" : "DESC";
+
+    all[String(collectionId)] = {
+        ...existing,
+        viewMode,
+        sortField,
+        sortOrder,
+        cardSize,
+        cardWidth,
+        cardHeight,
+        aspectPreset,
+        lockAspectRatio: aspectPreset !== "custom",
+        showTitleOnCard: appearance.show_title_on_card ?? true,
+    };
     writeAllPrefs(all);
 }
 

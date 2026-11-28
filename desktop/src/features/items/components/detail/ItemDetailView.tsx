@@ -24,7 +24,8 @@ import {
     TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { resolveAssetUrlSync } from "@/core/utils/assetResolver";
-import { CollectionIcon } from "@/features/collections";
+import { CollectionIcon } from "@/features/collections/components/CollectionIcon";
+import { useCollectionSettings } from "@/features/collections/hooks/useCollectionSettings";
 import { cn } from "@/lib/utils";
 import * as assetService from "../../api/assetService";
 import type { Asset } from "../../types";
@@ -50,6 +51,15 @@ function formatDate(timestamp: number): string {
 
 export function ItemDetailView({ justSaved = false, className }: ItemDetailViewProps) {
     const { attributes, selectedCollection } = useCollections();
+    const { settings: collectionSettings } = useCollectionSettings(
+        selectedCollection?.id,
+    );
+    const showItemCover = Boolean(
+        collectionSettings
+            ? collectionSettings.media.media_enabled &&
+                  collectionSettings.media.cover_enabled
+            : true,
+    );
     const {
         selectedItem,
         clearItem,
@@ -64,14 +74,16 @@ export function ItemDetailView({ justSaved = false, className }: ItemDetailViewP
     const [cover, setCover] = useState<Asset | null>(null);
 
     useEffect(() => {
-        if (selectedItem) {
+        if (selectedItem && showItemCover) {
             setCover(null);
             assetService
                 .getItemCover(selectedItem.id)
                 .then((asset) => setCover(asset))
                 .catch((err) => console.error("Failed to load cover:", err));
+        } else {
+            setCover(null);
         }
-    }, [selectedItem]);
+    }, [selectedItem, showItemCover]);
 
     let properties: Record<string, any> = {};
     if (selectedItem?.properties) {
@@ -196,13 +208,15 @@ export function ItemDetailView({ justSaved = false, className }: ItemDetailViewP
 
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-6 overflow-hidden">
                 <div className="lg:col-span-2 overflow-y-auto pr-2 space-y-6">
-                    <CoverUpload
-                        cover={cover}
-                        itemId={selectedItem.id}
-                        onCoverChange={() => {}}
-                        resolveAssetUrl={resolveAssetUrlSync}
-                        readOnly={true}
-                    />
+                    {showItemCover && (
+                        <CoverUpload
+                            cover={cover}
+                            itemId={selectedItem.id}
+                            onCoverChange={() => {}}
+                            resolveAssetUrl={resolveAssetUrlSync}
+                            readOnly={true}
+                        />
+                    )}
 
                     <div className="space-y-1">
                         <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-foreground select-text break-words">

@@ -47,6 +47,7 @@ interface ViewOptionsDrawerProps {
     onOpenChange: (open: boolean) => void;
     viewMode: ViewMode;
     onViewModeChange: (mode: ViewMode) => void;
+    showItemCovers?: boolean;
     cardWidth: number;
     onCardWidthChange: (w: number) => void;
     cardHeight: number;
@@ -85,6 +86,7 @@ export function ViewOptionsDrawer({
     onOpenChange,
     viewMode,
     onViewModeChange,
+    showItemCovers = true,
     cardWidth,
     onCardWidthChange,
     cardHeight,
@@ -247,115 +249,136 @@ export function ViewOptionsDrawer({
                                         Card Appearance
                                     </h3>
                                     <span className="rounded-md border border-border/70 bg-input-surface px-2 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-                                        {cardWidth} × {cardHeight} px
+                                        {showItemCovers
+                                            ? `${cardWidth} × ${cardHeight} px`
+                                            : `${cardWidth} px`}
                                     </span>
                                 </div>
 
-                                {/* Aspect Ratio Selection Cards */}
-                                <div className="space-y-2">
-                                    <span className="text-xs font-medium text-foreground">
-                                        Aspect Ratio
-                                    </span>
-                                    <div className="grid grid-cols-3 gap-2">
-                                        {ASPECT_RATIO_OPTIONS.map((option) => {
-                                            const isSelected =
-                                                aspectPreset === option.value;
-                                            return (
-                                                <SelectionCard
-                                                    key={option.value}
-                                                    compact
-                                                    selected={isSelected}
+                                {showItemCovers ? (
+                                    <>
+                                        {/* Aspect Ratio Selection Cards */}
+                                        <div className="space-y-2">
+                                            <span className="text-xs font-medium text-foreground">
+                                                Aspect Ratio
+                                            </span>
+                                            <div className="grid grid-cols-3 gap-2">
+                                                {ASPECT_RATIO_OPTIONS.map((option) => {
+                                                    const isSelected =
+                                                        aspectPreset === option.value;
+                                                    return (
+                                                        <SelectionCard
+                                                            key={option.value}
+                                                            compact
+                                                            selected={isSelected}
+                                                            onClick={() =>
+                                                                onAspectPresetChange(
+                                                                    option.value,
+                                                                )
+                                                            }
+                                                            className="flex-col items-center justify-between gap-2 text-center"
+                                                        >
+                                                            <div className="flex h-7 items-center justify-center">
+                                                                <span
+                                                                    aria-hidden
+                                                                    className={cn(
+                                                                        "rounded-[3px] border transition-colors",
+                                                                        option.previewClassName,
+                                                                        isSelected
+                                                                            ? "border-primary bg-primary/20"
+                                                                            : "border-muted-foreground/50 bg-input-surface",
+                                                                    )}
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <div className="text-xs font-medium text-foreground">
+                                                                    {option.label}
+                                                                </div>
+                                                                <div className="text-[10px] text-muted-foreground">
+                                                                    {option.ratioLabel}
+                                                                </div>
+                                                            </div>
+                                                        </SelectionCard>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        {/* Card Dimensions */}
+                                        <div className="space-y-4 border-t border-border/60 pt-4">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-xs font-medium text-foreground">
+                                                    Card Dimensions
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    aria-pressed={lockAspectRatio}
                                                     onClick={() =>
-                                                        onAspectPresetChange(
-                                                            option.value,
+                                                        onLockAspectRatioChange(
+                                                            !lockAspectRatio,
                                                         )
                                                     }
-                                                    className="flex-col items-center justify-between gap-2 text-center"
+                                                    className={cn(
+                                                        "inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
+                                                        lockAspectRatio
+                                                            ? "border-primary/50 bg-primary/10 text-primary"
+                                                            : "border-border/70 bg-input-surface text-muted-foreground hover:text-foreground",
+                                                    )}
                                                 >
-                                                    <div className="flex h-7 items-center justify-center">
-                                                        <span
-                                                            aria-hidden
-                                                            className={cn(
-                                                                "rounded-[3px] border transition-colors",
-                                                                option.previewClassName,
-                                                                isSelected
-                                                                    ? "border-primary bg-primary/20"
-                                                                    : "border-muted-foreground/50 bg-input-surface",
-                                                            )}
-                                                        />
-                                                    </div>
-                                                    <div>
-                                                        <div className="text-xs font-medium text-foreground">
-                                                            {option.label}
-                                                        </div>
-                                                        <div className="text-[10px] text-muted-foreground">
-                                                            {option.ratioLabel}
-                                                        </div>
-                                                    </div>
-                                                </SelectionCard>
-                                            );
-                                        })}
+                                                    {lockAspectRatio ? (
+                                                        <Lock className="size-3" />
+                                                    ) : (
+                                                        <Unlock className="size-3" />
+                                                    )}
+                                                    <span>
+                                                        {lockAspectRatio
+                                                            ? "Ratio locked"
+                                                            : "Lock ratio"}
+                                                    </span>
+                                                </button>
+                                            </div>
+
+                                            <DimensionSliderInput
+                                                id="view-card-width"
+                                                label="Card Width"
+                                                value={cardWidth}
+                                                min={CARD_WIDTH_BOUNDS.min}
+                                                max={CARD_WIDTH_BOUNDS.max}
+                                                step={CARD_WIDTH_BOUNDS.step}
+                                                onChange={onCardWidthChange}
+                                            />
+
+                                            <DimensionSliderInput
+                                                id="view-cover-height"
+                                                label="Cover Height"
+                                                value={cardHeight}
+                                                min={CARD_HEIGHT_BOUNDS.min}
+                                                max={CARD_HEIGHT_BOUNDS.max}
+                                                step={CARD_HEIGHT_BOUNDS.step}
+                                                disabled={isFixedRatio}
+                                                autoHint={
+                                                    isFixedRatio ? "Auto" : undefined
+                                                }
+                                                onChange={onCardHeightChange}
+                                            />
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="space-y-3">
+                                        <DimensionSliderInput
+                                            id="view-card-width"
+                                            label="Card Width"
+                                            value={cardWidth}
+                                            min={CARD_WIDTH_BOUNDS.min}
+                                            max={CARD_WIDTH_BOUNDS.max}
+                                            step={CARD_WIDTH_BOUNDS.step}
+                                            onChange={onCardWidthChange}
+                                        />
+                                        <p className="rounded-lg border border-border/50 bg-input-surface/60 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                                            Item covers are disabled in Collection Settings. Cards are displayed in compact mode.
+                                        </p>
                                     </div>
-                                </div>
-
-                                {/* Card Dimensions */}
-                                <div className="space-y-4 border-t border-border/60 pt-4">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="text-xs font-medium text-foreground">
-                                            Card Dimensions
-                                        </span>
-                                        <button
-                                            type="button"
-                                            aria-pressed={lockAspectRatio}
-                                            onClick={() =>
-                                                onLockAspectRatioChange(
-                                                    !lockAspectRatio,
-                                                )
-                                            }
-                                            className={cn(
-                                                "inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
-                                                lockAspectRatio
-                                                    ? "border-primary/50 bg-primary/10 text-primary"
-                                                    : "border-border/70 bg-input-surface text-muted-foreground hover:text-foreground",
-                                            )}
-                                        >
-                                            {lockAspectRatio ? (
-                                                <Lock className="size-3" />
-                                            ) : (
-                                                <Unlock className="size-3" />
-                                            )}
-                                            <span>
-                                                {lockAspectRatio
-                                                    ? "Ratio locked"
-                                                    : "Lock ratio"}
-                                            </span>
-                                        </button>
-                                    </div>
-
-                                    <DimensionSliderInput
-                                        id="view-card-width"
-                                        label="Card Width"
-                                        value={cardWidth}
-                                        min={CARD_WIDTH_BOUNDS.min}
-                                        max={CARD_WIDTH_BOUNDS.max}
-                                        step={CARD_WIDTH_BOUNDS.step}
-                                        onChange={onCardWidthChange}
-                                    />
-
-                                    <DimensionSliderInput
-                                        id="view-cover-height"
-                                        label="Cover Height"
-                                        value={cardHeight}
-                                        min={CARD_HEIGHT_BOUNDS.min}
-                                        max={CARD_HEIGHT_BOUNDS.max}
-                                        step={CARD_HEIGHT_BOUNDS.step}
-                                        disabled={isFixedRatio}
-                                        autoHint={
-                                            isFixedRatio ? "Auto" : undefined
-                                        }
-                                        onChange={onCardHeightChange}
-                                    />
-                                </div>
+                                )}
                             </section>
 
                             {/* 3. Card Information */}
@@ -374,12 +397,19 @@ export function ViewOptionsDrawer({
                                                 Show Title
                                             </Label>
                                             <p className="text-[11px] leading-snug text-muted-foreground">
-                                                Display item title below cover
+                                                {showItemCovers
+                                                    ? "Display item title below cover"
+                                                    : "Always visible when item covers are hidden"}
                                             </p>
                                         </div>
                                         <Switch
                                             id="show-title-card"
-                                            checked={showTitleOnCard}
+                                            checked={
+                                                showItemCovers
+                                                    ? showTitleOnCard
+                                                    : true
+                                            }
+                                            disabled={!showItemCovers}
                                             onCheckedChange={
                                                 onShowTitleOnCardChange
                                             }

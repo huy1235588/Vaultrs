@@ -631,130 +631,124 @@ export function InteractiveCoverCard({
             </div>
 
             {/* ─── Always-Visible Footer Pill Bar (Paste URL · Upload · Themes) ─── */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-card/75 px-2 py-1.5">
-                <div className="flex items-center gap-1">
-                    <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                            clearErr();
-                            setUrlBarOpen((prev) => !prev);
-                        }}
-                        className={cn(
-                            "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
-                            urlBarOpen
-                                ? "bg-primary/15 text-foreground"
-                                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                        )}
-                    >
-                        <Link2 className="size-3.5" />
-                        Paste URL
-                    </button>
+            <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-card/75 p-1">
+                <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                        clearErr();
+                        setUrlBarOpen((prev) => !prev);
+                    }}
+                    className={cn(
+                        "inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
+                        urlBarOpen
+                            ? "bg-primary/15 text-foreground"
+                            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                    )}
+                >
+                    <Link2 className="size-3.5 shrink-0" />
+                    <span>Paste URL</span>
+                </button>
 
-                    <span className="h-3.5 w-px bg-border/60" />
+                <span className="h-3.5 w-px shrink-0 bg-border/60" />
 
-                    <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
-                    >
-                        <Upload className="size-3.5" />
-                        Upload
-                    </button>
+                <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+                >
+                    <Upload className="size-3.5 shrink-0" />
+                    <span>Upload</span>
+                </button>
 
-                    <span className="h-3.5 w-px bg-border/60" />
+                <span className="h-3.5 w-px shrink-0 bg-border/60" />
 
-                    <Popover open={themeOpen} onOpenChange={setThemeOpen}>
-                        <PopoverTrigger asChild>
-                            <button
-                                type="button"
-                                disabled={busy}
-                                className={cn(
-                                    "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
-                                    themeOpen
-                                        ? "bg-primary/15 text-foreground"
-                                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                                )}
-                            >
-                                <Palette className="size-3.5" />
-                                Themes
-                            </button>
-                        </PopoverTrigger>
-                        <PopoverContent
-                            align="end"
-                            side="top"
-                            sideOffset={8}
-                            className="w-64 p-3"
+                <Popover open={themeOpen} onOpenChange={setThemeOpen}>
+                    <PopoverTrigger asChild>
+                        <button
+                            type="button"
+                            disabled={busy}
+                            className={cn(
+                                "inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
+                                themeOpen
+                                    ? "bg-primary/15 text-foreground"
+                                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                            )}
                         >
-                            <div className="mb-2 flex items-center justify-between">
-                                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Gradient Themes
-                                </span>
-                                {resolvedCoverUrl && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            onCoverPathChange(null);
-                                        }}
-                                        className="cursor-pointer text-[11px] text-primary hover:underline"
-                                    >
-                                        Use gradient
-                                    </button>
-                                )}
-                            </div>
-                            <div className="grid grid-cols-4 gap-2">
-                                {COLLECTION_GRADIENTS.map((preset) => {
-                                    const isSelected =
-                                        !resolvedCoverUrl &&
-                                        coverGradient === preset.id;
-                                    return (
-                                        <Tooltip key={preset.id}>
-                                            <TooltipTrigger asChild>
-                                                <button
-                                                    type="button"
-                                                    aria-label={preset.label}
-                                                    onClick={() => {
-                                                        onCoverGradientChange(
-                                                            preset.id,
+                            <Palette className="size-3.5 shrink-0" />
+                            <span>Themes</span>
+                        </button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                        align="end"
+                        side="top"
+                        sideOffset={8}
+                        className="w-64 p-3"
+                    >
+                        <div className="mb-2 flex items-center justify-between">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                Gradient Themes
+                            </span>
+                            {resolvedCoverUrl && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        onCoverPathChange(null);
+                                    }}
+                                    className="cursor-pointer text-[11px] text-primary hover:underline"
+                                >
+                                    Use gradient
+                                </button>
+                            )}
+                        </div>
+                        <div className="grid grid-cols-4 gap-2">
+                            {COLLECTION_GRADIENTS.map((preset) => {
+                                const isSelected =
+                                    !resolvedCoverUrl &&
+                                    coverGradient === preset.id;
+                                return (
+                                    <Tooltip key={preset.id}>
+                                        <TooltipTrigger asChild>
+                                            <button
+                                                type="button"
+                                                aria-label={preset.label}
+                                                onClick={() => {
+                                                    onCoverGradientChange(
+                                                        preset.id,
+                                                    );
+                                                    if (resolvedCoverUrl) {
+                                                        onCoverPathChange(
+                                                            null,
                                                         );
-                                                        if (resolvedCoverUrl) {
-                                                            onCoverPathChange(
-                                                                null,
-                                                            );
-                                                        }
-                                                        setThemeOpen(false);
-                                                    }}
-                                                    style={{
-                                                        background:
-                                                            preset.swatchCss,
-                                                    }}
-                                                    className={cn(
-                                                        "relative flex h-9 cursor-pointer items-center justify-center rounded-lg border transition-all hover:scale-105",
-                                                        isSelected
-                                                            ? "border-white ring-2 ring-primary"
-                                                            : "border-white/15",
-                                                    )}
-                                                >
-                                                    {isSelected && (
-                                                        <Check className="size-3.5 text-white drop-shadow" />
-                                                    )}
-                                                </button>
-                                            </TooltipTrigger>
-                                            <TooltipContent side="top">
-                                                {preset.label}
-                                            </TooltipContent>
-                                        </Tooltip>
-                                    );
-                                })}
-                            </div>
-                        </PopoverContent>
-                    </Popover>
-                </div>
-
-                <span className="px-1.5 text-[11px] text-muted-foreground/75">
-                    {hasOwnCoverImage ? "Custom cover" : "Theme gradient"}
-                </span>
+                                                    }
+                                                    setThemeOpen(false);
+                                                }}
+                                                style={{
+                                                    background:
+                                                        preset.swatchCss,
+                                                }}
+                                                className={cn(
+                                                    "relative flex h-9 cursor-pointer items-center justify-center rounded-lg border transition-all hover:scale-105",
+                                                    isSelected
+                                                        ? "border-white ring-2 ring-primary"
+                                                        : "border-white/15",
+                                                )}
+                                            >
+                                                {isSelected && (
+                                                    <Check className="size-3.5 text-white drop-shadow" />
+                                                )}
+                                            </button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="top">
+                                            {preset.label}
+                                        </TooltipContent>
+                                    </Tooltip>
+                                );
+                            })}
+                        </div>
+                    </PopoverContent>
+                </Popover>
             </div>
 
             {/* Inline URL Paste Input Bar */}

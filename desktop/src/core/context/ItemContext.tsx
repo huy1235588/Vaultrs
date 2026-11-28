@@ -10,7 +10,8 @@ import {
     useRef,
     useState,
 } from "react";
-import { itemService, type Item } from "@/features/items";
+import * as itemService from "@/features/items/api/itemService";
+import type { Item } from "@/features/items/types";
 import { useCollections } from "./CollectionContext";
 
 export interface HistoryEntry {
@@ -43,7 +44,14 @@ interface ItemActions {
 
 type ItemContextValue = ItemState & ItemActions;
 
-const ItemContext = createContext<ItemContextValue | null>(null);
+const ItemContext: React.Context<ItemContextValue | null> =
+    (import.meta.hot?.data?.context as
+        | React.Context<ItemContextValue | null>
+        | undefined) ?? createContext<ItemContextValue | null>(null);
+
+if (import.meta.hot) {
+    import.meta.hot.data.context = ItemContext;
+}
 
 export function ItemProvider({ children }: { children: React.ReactNode }) {
     const { selectedCollection, selectCollection, closeCreateCollection } =

@@ -10,12 +10,12 @@ import {
     type ReactNode,
 } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import {
-    appSettingsService,
-    type AppSettingsDto,
-    type RecentVaultDto,
-    type VaultDirectoryStatus,
-} from "@/features/vault";
+import * as appSettingsService from "@/features/vault/api/appSettingsService";
+import type {
+    AppSettingsDto,
+    RecentVaultDto,
+    VaultDirectoryStatus,
+} from "@/features/vault/types";
 import { initAssetResolver } from "@/core/utils/assetResolver";
 
 interface AppConfigContextValue {
@@ -37,7 +37,14 @@ interface AppConfigContextValue {
     revealInExplorer: () => Promise<void>;
 }
 
-const AppConfigContext = createContext<AppConfigContextValue | null>(null);
+const AppConfigContext: React.Context<AppConfigContextValue | null> =
+    (import.meta.hot?.data?.context as
+        | React.Context<AppConfigContextValue | null>
+        | undefined) ?? createContext<AppConfigContextValue | null>(null);
+
+if (import.meta.hot) {
+    import.meta.hot.data.context = AppConfigContext;
+}
 
 export function AppConfigProvider({ children }: { children: ReactNode }) {
     const [settings, setSettings] = useState<AppSettingsDto>({

@@ -1,5 +1,5 @@
 import { FileText, Plus, SlidersHorizontal } from "lucide-react";
-import type { Attribute } from "@/features/collections";
+import type { Attribute } from "@/features/collections/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 

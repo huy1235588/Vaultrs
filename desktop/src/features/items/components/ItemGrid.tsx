@@ -11,7 +11,7 @@ import type { SortField, SortOrder } from "@/core/types/common";
 import {
     getDefaultVisibleAttributeKeys,
     isCardDisplayableAttribute,
-} from "@/features/collections";
+} from "@/features/collections/constants/viewOptionsConfig";
 import { useInfiniteItems } from "../hooks/useInfiniteItems";
 import { useCoverImages } from "../hooks/useCoverImages";
 import { CollectionEmptyState } from "./CollectionEmptyState";
@@ -25,6 +25,7 @@ interface ItemGridProps {
     sortField?: SortField;
     sortOrder?: SortOrder;
     filterTitle?: string;
+    showItemCovers?: boolean;
     showTitleOnCard?: boolean;
     showPropertiesOnCard?: boolean;
     showDateOnCard?: boolean;
@@ -43,6 +44,7 @@ export function ItemGrid({
     sortField = "created_at",
     sortOrder = "DESC",
     filterTitle,
+    showItemCovers = true,
     showTitleOnCard = true,
     showPropertiesOnCard = false,
     showDateOnCard = true,
@@ -145,20 +147,24 @@ export function ItemGrid({
           }).length
         : 0;
 
+    const effectiveShowTitle = showItemCovers ? showTitleOnCard : true;
     const hasAttrsRow = effectiveNonRatingAttrCount > 0;
     const activeBlocks =
-        (showTitleOnCard ? 1 : 0) +
+        (effectiveShowTitle ? 1 : 0) +
         (hasAttrsRow ? 1 : 0) +
         (showDateOnCard ? 1 : 0);
     const extraInfoHeight =
         activeBlocks === 0
             ? 0
             : 24 +
-              (showTitleOnCard ? 20 : 0) +
+              (effectiveShowTitle ? 20 : 0) +
               (hasAttrsRow ? 28 : 0) +
               (showDateOnCard ? 18 : 0) +
               Math.max(0, activeBlocks - 1) * 6;
-    const estimatedRowHeight = effectiveCardHeight + extraInfoHeight + 16;
+    const estimatedRowHeight =
+        (showItemCovers
+            ? effectiveCardHeight + extraInfoHeight
+            : extraInfoHeight + 12) + 16;
 
     const rowVirtualizer = useVirtualizer({
         count: rowCount,
@@ -189,6 +195,7 @@ export function ItemGrid({
     }, [rowVirtualizer, rowCount, hasMore, isFetchingMore, loadMore]);
 
     useEffect(() => {
+        if (!showItemCovers) return;
         const virtualItems = rowVirtualizer.getVirtualItems();
         if (virtualItems.length === 0) return;
 
@@ -204,7 +211,7 @@ export function ItemGrid({
         if (visibleIds.length > 0) {
             loadCovers(visibleIds);
         }
-    }, [rowVirtualizer, items, columnCount, loadCovers]);
+    }, [showItemCovers, rowVirtualizer, items, columnCount, loadCovers]);
 
     const collectionIcon = selectedCollection?.icon ?? undefined;
 
@@ -308,9 +315,10 @@ export function ItemGrid({
                                             properties={item.properties}
                                             attributes={attributes}
                                             collectionIcon={collectionIcon}
-                                            cover={getCover(item.id)}
+                                            cover={showItemCovers ? getCover(item.id) : null}
                                             resolveAssetUrl={resolveAssetUrlSync}
-                                            showTitle={showTitleOnCard}
+                                            showCover={showItemCovers}
+                                            showTitle={effectiveShowTitle}
                                             showProperties={showPropertiesOnCard}
                                             showDate={showDateOnCard}
                                             visibleAttributeKeys={visibleCardAttributeKeys}

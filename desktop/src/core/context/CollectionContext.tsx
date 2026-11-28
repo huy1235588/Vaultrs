@@ -7,21 +7,24 @@ import {
     useContext,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from "react";
-import {
-    attributeService,
-    collectionService,
-    type Attribute,
-    type CardAspectPreset,
-    type Collection,
-    type CreateAttributeDto,
-    type CreateCollectionDto,
-    type UpdateAttributeDto,
-    type UpdateCollectionDto,
-} from "@/features/collections";
+import * as attributeService from "@/features/collections/api/attributeService";
+import * as collectionService from "@/features/collections/api/collectionService";
+import type {
+    Attribute,
+    CardAspectPreset,
+    Collection,
+    CreateAttributeDto,
+    CreateCollectionDto,
+    UpdateAttributeDto,
+    UpdateCollectionDto,
+} from "@/features/collections/types";
 
 export type CollectionSubView = "items" | "fields" | "settings";
+
+export type CollectionNavigationGuard = (proceed: () => void) => boolean;
 
 export interface CreateCollectionDraft {
     initialName?: string;
@@ -48,6 +51,7 @@ interface CollectionActions {
     loadCollections: (silent?: boolean) => Promise<void>;
     selectCollection: (id: number | null, subView?: CollectionSubView) => void;
     setActiveSubView: (view: CollectionSubView) => void;
+    setNavigationGuard: (guard: CollectionNavigationGuard | null) => void;
     setIsCollectionBannerVisible: (visible: boolean) => void;
     openCreateCollection: (draft?: CreateCollectionDraft) => void;
     closeCreateCollection: () => void;
@@ -65,7 +69,14 @@ interface CollectionActions {
 
 type CollectionContextValue = CollectionState & CollectionActions;
 
-const CollectionContext = createContext<CollectionContextValue | null>(null);
+const CollectionContext: React.Context<CollectionContextValue | null> =
+    (import.meta.hot?.data?.context as
+        | React.Context<CollectionContextValue | null>
+        | undefined) ?? createContext<CollectionContextValue | null>(null);
+
+if (import.meta.hot) {
+    import.meta.hot.data.context = CollectionContext;
+}
 
 export function CollectionProvider({
     children,
@@ -86,16 +97,36 @@ export function CollectionProvider({
     const [error, setError] = useState<string | null>(null);
     const [attributes, setAttributes] = useState<Attribute[]>([]);
     const [attributesLoading, setAttributesLoading] = useState(false);
+    const navGuardRef = useRef<CollectionNavigationGuard | null>(null);
 
-    const setActiveSubView = useCallback((view: CollectionSubView) => {
-        setActiveSubViewState(view);
-        setIsCollectionBannerVisible(true);
-    }, []);
+    const setNavigationGuard = useCallback(
+        (guard: CollectionNavigationGuard | null) => {
+            navGuardRef.current = guard;
+        },
+        [],
+    );
+
+    const setActiveSubView = useCallback(
+        (view: CollectionSubView) => {
+            if (view === activeSubView) return;
+            const run = () => {
+                setActiveSubViewState(view);
+                setIsCollectionBannerVisible(true);
+            };
+            if (navGuardRef.current?.(run)) return;
+            run();
+        },
+        [activeSubView],
+    );
 
     const openCreateCollection = useCallback(
         (draft?: CreateCollectionDraft) => {
-            setCreateDraft(draft ?? null);
-            setIsCreatingCollection(true);
+            const run = () => {
+                setCreateDraft(draft ?? null);
+                setIsCreatingCollection(true);
+            };
+            if (navGuardRef.current?.(run)) return;
+            run();
         },
         [],
     );
@@ -130,19 +161,31 @@ export function CollectionProvider({
 
     const selectCollection = useCallback(
         (id: number | null, subView: CollectionSubView = "items") => {
-            setIsCreatingCollection(false);
-            setCreateDraft(null);
-            setIsCollectionBannerVisible(true);
-            if (id === null) {
-                setSelectedCollection(null);
-                setActiveSubViewState("items");
+            if (
+                !isCreatingCollection &&
+                id !== null &&
+                selectedCollection?.id === id &&
+                activeSubView === subView
+            ) {
                 return;
             }
-            const found = collections.find((c) => c.id === id) ?? null;
-            setSelectedCollection(found);
-            setActiveSubViewState(subView);
+            const run = () => {
+                setIsCreatingCollection(false);
+                setCreateDraft(null);
+                setIsCollectionBannerVisible(true);
+                if (id === null) {
+                    setSelectedCollection(null);
+                    setActiveSubViewState("items");
+                    return;
+                }
+                const found = collections.find((c) => c.id === id) ?? null;
+                setSelectedCollection(found);
+                setActiveSubViewState(subView);
+            };
+            if (navGuardRef.current?.(run)) return;
+            run();
         },
-        [collections],
+        [collections, isCreatingCollection, selectedCollection, activeSubView],
     );
 
     const addCollection = useCallback(
@@ -252,6 +295,7 @@ export function CollectionProvider({
             loadCollections,
             selectCollection,
             setActiveSubView,
+            setNavigationGuard,
             setIsCollectionBannerVisible,
             openCreateCollection,
             closeCreateCollection,
@@ -277,6 +321,7 @@ export function CollectionProvider({
             loadCollections,
             selectCollection,
             setActiveSubView,
+            setNavigationGuard,
             openCreateCollection,
             closeCreateCollection,
             addCollection,

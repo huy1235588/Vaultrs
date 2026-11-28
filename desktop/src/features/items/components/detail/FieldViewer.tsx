@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { useItem } from "@/core/context/ItemContext";
 import { resolveAssetUrlSync } from "@/core/utils/assetResolver";
 import { cn } from "@/lib/utils";
-import type { Attribute, FieldType } from "@/features/collections";
+import type { Attribute, FieldType } from "@/features/collections/types";
 import * as relationService from "../../api/relationService";
 import * as assetService from "../../api/assetService";
 import type { Asset, ReferencedItem } from "../../types";

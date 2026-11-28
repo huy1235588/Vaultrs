@@ -405,7 +405,7 @@ export function CreateCollectionView() {
             : "Table";
 
     return (
-        <div className="mx-auto flex h-full w-full max-w-4xl flex-col pb-12 animate-fade-in-up">
+        <div className="mx-auto flex w-full max-w-4xl flex-col pb-12 animate-fade-in-up">
             {/* ═══ Centered Page Header ═══ */}
             <div className="mb-5 flex items-start gap-3.5 border-b border-border/50 pb-4">
                 <Tooltip>
@@ -769,13 +769,13 @@ export function CreateCollectionView() {
                     <div className="space-y-2.5">
                         <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-muted-foreground/75">
                             <span>Cover &amp; Home Card</span>
-                            <span className="font-normal normal-case text-muted-foreground/65">
-                                {coverPath
-                                    ? icon.trim()
-                                        ? "Custom cover"
-                                        : "Auto-synced to sidebar icon"
-                                    : "Click text to edit"}
-                            </span>
+                            {(!coverPath || !icon.trim()) && (
+                                <span className="font-normal normal-case text-muted-foreground/65">
+                                    {coverPath
+                                        ? "Auto-synced to sidebar icon"
+                                        : "Click text to edit"}
+                                </span>
+                            )}
                         </div>
 
                         <InteractiveCoverCard

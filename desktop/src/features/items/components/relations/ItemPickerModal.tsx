@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CollectionIcon } from "@/features/collections";
+import { CollectionIcon } from "@/features/collections/components/CollectionIcon";
 import { cn } from "@/lib/utils";
 import * as relationService from "../../api/relationService";
 import type { ReferencedItem } from "../../types";

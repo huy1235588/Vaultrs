@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useCollections } from "@/core/context/CollectionContext";
 import { useItem } from "@/core/context/ItemContext";
-import { CollectionIcon } from "@/features/collections";
+import { CollectionIcon } from "@/features/collections/components/CollectionIcon";
 import { cn } from "@/lib/utils";
 import * as relationService from "../../api/relationService";
 import type { ReferencedItem } from "../../types";

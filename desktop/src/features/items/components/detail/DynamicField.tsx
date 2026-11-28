@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Attribute, FieldType } from "@/features/collections";
+import type { Attribute, FieldType } from "@/features/collections/types";
 import { ReferenceField } from "../relations/ReferenceField";
 
 interface DynamicFieldProps {

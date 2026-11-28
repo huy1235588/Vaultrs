@@ -14,8 +14,8 @@ import {
 import {
     getDefaultVisibleAttributeKeys,
     isCardDisplayableAttribute,
-    type Attribute,
-} from "@/features/collections";
+} from "@/features/collections/constants/viewOptionsConfig";
+import type { Attribute } from "@/features/collections/types";
 import { isAnimatedImageAsset } from "@/core/utils/assetResolver";
 import { isImageUrlValue } from "@/features/collections/utils/mediaDrop";
 import type { Asset } from "../types";
@@ -30,6 +30,7 @@ interface ItemCardProps {
     collectionIcon?: string;
     cover?: Asset | null;
     resolveAssetUrl?: (relativePath: string) => string;
+    showCover?: boolean;
     showTitle?: boolean;
     showProperties?: boolean;
     showDate?: boolean;
@@ -86,6 +87,7 @@ export function ItemCard({
     collectionIcon,
     cover,
     resolveAssetUrl,
+    showCover = true,
     showTitle = true,
     showProperties = false,
     showDate = true,
@@ -181,8 +183,11 @@ export function ItemCard({
         [displayAttrs],
     );
 
+    const effectiveShowTitle = showCover ? showTitle : true;
     const hasFooter =
-        showTitle || (showProperties && nonRatingAttrs.length > 0) || showDate;
+        effectiveShowTitle ||
+        (showProperties && nonRatingAttrs.length > 0) ||
+        showDate;
 
     return (
         <div
@@ -190,107 +195,142 @@ export function ItemCard({
             onClick={onClick}
         >
             {/* ═══ Cover Area ═══ */}
-            <div
-                className={cn(
-                    "relative flex w-full shrink-0 items-center justify-center overflow-hidden bg-panel",
-                    !cardHeight && cardSize === "SMALL" && "aspect-[16/10]",
-                    !cardHeight && cardSize === "LARGE" && "aspect-[4/3]",
-                    !cardHeight && cardSize === "MEDIUM" && "aspect-[16/10]",
-                )}
-                style={{
-                    height: cardHeight ? `${cardHeight}px` : undefined,
-                }}
-            >
-                {coverUrl ? (
-                    imageError ? (
-                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-panel px-3 text-center">
-                            <ImageOff className="size-5 text-muted-foreground" />
-                            <span className="text-[11px] font-medium text-muted-foreground">
-                                Cover unavailable
+            {showCover && (
+                <div
+                    className={cn(
+                        "relative flex w-full shrink-0 items-center justify-center overflow-hidden bg-panel",
+                        !cardHeight && cardSize === "SMALL" && "aspect-[16/10]",
+                        !cardHeight && cardSize === "LARGE" && "aspect-[4/3]",
+                        !cardHeight && cardSize === "MEDIUM" && "aspect-[16/10]",
+                    )}
+                    style={{
+                        height: cardHeight ? `${cardHeight}px` : undefined,
+                    }}
+                >
+                    {coverUrl ? (
+                        imageError ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-panel px-3 text-center">
+                                <ImageOff className="size-5 text-muted-foreground" />
+                                <span className="text-[11px] font-medium text-muted-foreground">
+                                    Cover unavailable
+                                </span>
+                            </div>
+                        ) : (
+                            <>
+                                {!imageLoaded && (
+                                    <div className="animate-shimmer absolute inset-0 bg-input-surface/50" />
+                                )}
+                                <img
+                                    src={coverUrl}
+                                    alt={title}
+                                    referrerPolicy="no-referrer"
+                                    className={cn(
+                                        "h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]",
+                                        imageLoaded ? "opacity-100" : "opacity-0",
+                                    )}
+                                    draggable={false}
+                                    loading="lazy"
+                                    onLoad={() => setImageLoaded(true)}
+                                    onError={() => setImageError(true)}
+                                />
+                            </>
+                        )
+                    ) : (
+                        <div className="flex size-12 items-center justify-center rounded-xl border border-border/60 bg-input-surface text-muted-foreground">
+                            {safeEmoji ? (
+                                <span
+                                    className={cn(
+                                        "leading-none",
+                                        cardSize === "SMALL"
+                                            ? "text-xl"
+                                            : "text-2xl",
+                                    )}
+                                >
+                                    {safeEmoji}
+                                </span>
+                            ) : (
+                                <ImageIcon className="size-5 text-muted-foreground/70" />
+                            )}
+                        </div>
+                    )}
+
+                    {showProperties && ratingAttr && (
+                        <div className="absolute top-2 left-2 z-10">
+                            <span className="flex items-center gap-1 rounded-md border border-white/10 bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
+                                <Star className="size-3 fill-amber-300 text-amber-300" />
+                                {ratingAttr.value}
                             </span>
                         </div>
-                    ) : (
-                        <>
-                            {!imageLoaded && (
-                                <div className="animate-shimmer absolute inset-0 bg-input-surface/50" />
-                            )}
-                            <img
-                                src={coverUrl}
-                                alt={title}
-                                referrerPolicy="no-referrer"
-                                className={cn(
-                                    "h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]",
-                                    imageLoaded ? "opacity-100" : "opacity-0",
-                                )}
-                                draggable={false}
-                                loading="lazy"
-                                onLoad={() => setImageLoaded(true)}
-                                onError={() => setImageError(true)}
-                            />
-                        </>
-                    )
-                ) : (
-                    <div className="flex size-12 items-center justify-center rounded-xl border border-border/60 bg-input-surface text-muted-foreground">
-                        {safeEmoji ? (
-                            <span
-                                className={cn(
-                                    "leading-none",
-                                    cardSize === "SMALL"
-                                        ? "text-xl"
-                                        : "text-2xl",
-                                )}
-                            >
-                                {safeEmoji}
-                            </span>
-                        ) : (
-                            <ImageIcon className="size-5 text-muted-foreground/70" />
-                        )}
-                    </div>
-                )}
+                    )}
 
-                {showProperties && ratingAttr && (
-                    <div className="absolute top-2 left-2 z-10">
-                        <span className="flex items-center gap-1 rounded-md border border-white/10 bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
-                            <Star className="size-3 fill-amber-300 text-amber-300" />
-                            {ratingAttr.value}
-                        </span>
+                    {/* Hover Action */}
+                    <div
+                        className="absolute top-2 right-2 z-10 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`Delete ${title}`}
+                                    className="border border-white/10 bg-black/75 text-foreground/90 transition-colors hover:border-transparent hover:bg-destructive hover:text-white"
+                                    onClick={onDelete}
+                                >
+                                    <Trash2 className="size-3.5" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Delete item</TooltipContent>
+                        </Tooltip>
                     </div>
-                )}
-
-                {/* Hover Action */}
-                <div
-                    className="absolute top-2 right-2 z-10 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100"
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label={`Delete ${title}`}
-                                className="border border-white/10 bg-black/75 text-foreground/90 transition-colors hover:border-transparent hover:bg-destructive hover:text-white"
-                                onClick={onDelete}
-                            >
-                                <Trash2 className="size-3.5" />
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Delete item</TooltipContent>
-                    </Tooltip>
                 </div>
-            </div>
+            )}
 
             {/* ═══ Card Information Footer ═══ */}
             {hasFooter && (
                 <div className="flex flex-1 flex-col justify-between gap-1.5 p-3">
                     <div className="min-w-0 space-y-1.5">
-                        {showTitle && (
-                            <h3
-                                title={title}
-                                className="truncate text-[13px] font-semibold leading-snug text-foreground transition-colors duration-150 group-hover:text-primary"
-                            >
-                                {title}
-                            </h3>
+                        {effectiveShowTitle && (
+                            <div className="flex items-start justify-between gap-2">
+                                <h3
+                                    title={title}
+                                    className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-snug text-foreground transition-colors duration-150 group-hover:text-primary"
+                                >
+                                    {title}
+                                </h3>
+
+                                {!showCover && (
+                                    <div
+                                        className="flex shrink-0 items-center gap-1"
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
+                                        {showProperties && ratingAttr && (
+                                            <span className="flex items-center gap-1 rounded-md border border-border/70 bg-input-surface px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
+                                                <Star className="size-2.5 fill-amber-400 text-amber-400" />
+                                                {ratingAttr.value}
+                                            </span>
+                                        )}
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon-xs"
+                                                    aria-label={`Delete ${title}`}
+                                                    className="size-6 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                                                    onClick={onDelete}
+                                                >
+                                                    <Trash2 className="size-3.5" />
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                Delete item
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    </div>
+                                )}
+                            </div>
                         )}
 
                         {showProperties && nonRatingAttrs.length > 0 && (

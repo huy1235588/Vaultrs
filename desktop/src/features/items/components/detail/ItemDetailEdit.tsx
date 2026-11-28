@@ -28,7 +28,8 @@ import {
 } from "@/components/ui/tooltip";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { resolveAssetUrlSync } from "@/core/utils/assetResolver";
-import { CollectionIcon } from "@/features/collections";
+import { CollectionIcon } from "@/features/collections/components/CollectionIcon";
+import { useCollectionSettings } from "@/features/collections/hooks/useCollectionSettings";
 import { cn } from "@/lib/utils";
 import * as itemService from "../../api/itemService";
 import * as assetService from "../../api/assetService";
@@ -62,6 +63,15 @@ function formatDate(timestamp: number): string {
 
 export function ItemDetailEdit({ onSaveSuccess, className }: ItemDetailEditProps) {
     const { attributes, selectedCollection } = useCollections();
+    const { settings: collectionSettings } = useCollectionSettings(
+        selectedCollection?.id,
+    );
+    const showItemCover = Boolean(
+        collectionSettings
+            ? collectionSettings.media.media_enabled &&
+                  collectionSettings.media.cover_enabled
+            : true,
+    );
     const {
         selectedItem,
         clearItem,
@@ -103,13 +113,20 @@ export function ItemDetailEdit({ onSaveSuccess, className }: ItemDetailEditProps
             setProperties(propsObj);
             setOriginalProperties(propsObj);
             setError(null);
+        }
+    }, [selectedItem]);
 
+    useEffect(() => {
+        if (selectedItem && showItemCover) {
+            setCover(null);
             assetService
                 .getItemCover(selectedItem.id)
                 .then((asset) => setCover(asset))
                 .catch((err) => console.error("Failed to load cover:", err));
+        } else {
+            setCover(null);
         }
-    }, [selectedItem]);
+    }, [selectedItem, showItemCover]);
 
     const handleCoverChange = useCallback((newCover: Asset | null) => {
         setCover(newCover);
@@ -429,13 +446,15 @@ export function ItemDetailEdit({ onSaveSuccess, className }: ItemDetailEditProps
                 <div className="lg:col-span-2 overflow-y-auto pr-2">
                     <fieldset disabled={saving} className="contents">
                         <div className={cn("space-y-6 transition-opacity duration-200", saving && "opacity-60")}>
-                            <CoverUpload
-                                cover={cover}
-                                itemId={selectedItem.id}
-                                onCoverChange={handleCoverChange}
-                                resolveAssetUrl={resolveAssetUrlSync}
-                                readOnly={false}
-                            />
+                            {showItemCover && (
+                                <CoverUpload
+                                    cover={cover}
+                                    itemId={selectedItem.id}
+                                    onCoverChange={handleCoverChange}
+                                    resolveAssetUrl={resolveAssetUrlSync}
+                                    readOnly={false}
+                                />
+                            )}
 
                             <div
                                 className={cn(

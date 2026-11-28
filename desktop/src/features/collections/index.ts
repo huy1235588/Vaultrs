@@ -54,6 +54,7 @@ export type { CollectionPreviewData } from "./hooks/useCollectionPreviews";
 export {
     useCollectionViewPrefs,
     calculateHeightFromAspect,
+    syncCollectionDefaultPrefs,
 } from "./hooks/useCollectionViewPrefs";
 export type { UseCollectionViewPrefsResult } from "./hooks/useCollectionViewPrefs";
 

@@ -116,39 +116,38 @@ impl CollectionService {
 
         let collection = model.insert(db).await?;
 
-        if dto.default_view_mode.is_some() || dto.card_aspect_ratio.is_some() {
-            let resolved_view = if dto
-                .default_view_mode
-                .as_deref()
-                .is_some_and(|m| m.eq_ignore_ascii_case("GRID"))
-            {
-                "GRID"
-            } else {
-                "TABLE"
-            };
-            let is_grid = resolved_view == "GRID";
+        let resolved_view = if dto
+            .default_view_mode
+            .as_deref()
+            .is_some_and(|m| m.eq_ignore_ascii_case("GRID"))
+        {
+            "GRID"
+        } else {
+            "TABLE"
+        };
 
-            let mut appearance = crate::collection_settings::models::AppearanceSettings::default();
+        let mut appearance = crate::collection_settings::models::AppearanceSettings::default();
+        if dto.default_view_mode.is_some() {
             appearance.default_view_mode = resolved_view.to_string();
-            if let Some(aspect) = normalize_optional_string(dto.card_aspect_ratio) {
-                appearance.card_aspect_ratio = aspect;
-            }
-
-            let mut media = crate::collection_settings::models::MediaSettings::default();
-            media.media_enabled = is_grid;
-            media.cover_enabled = true;
-
-            crate::collection_settings::service::CollectionSettingsService::update(
-                db,
-                collection.id,
-                crate::collection_settings::models::UpdateSettingsDto {
-                    appearance: Some(appearance),
-                    media: Some(media),
-                    behavior: None,
-                },
-            )
-            .await?;
         }
+        if let Some(aspect) = normalize_optional_string(dto.card_aspect_ratio) {
+            appearance.card_aspect_ratio = aspect;
+        }
+
+        let mut media = crate::collection_settings::models::MediaSettings::default();
+        media.media_enabled = true;
+        media.cover_enabled = true;
+
+        crate::collection_settings::service::CollectionSettingsService::update(
+            db,
+            collection.id,
+            crate::collection_settings::models::UpdateSettingsDto {
+                appearance: Some(appearance),
+                media: Some(media),
+                behavior: None,
+            },
+        )
+        .await?;
 
         Ok(CollectionDto {
             collection,
@@ -284,6 +283,38 @@ mod tests {
         assert_eq!(settings.appearance.card_aspect_ratio, "video");
         assert!(settings.media.media_enabled);
         assert!(settings.media.cover_enabled);
+
+        let table_col = CollectionService::create(
+            &db,
+            CreateCollectionDto {
+                name: "Notes".to_string(),
+                slug: Some("notes".to_string()),
+                icon: None,
+                description: None,
+                cover_path: None,
+                cover_gradient: None,
+                cover_position_x: None,
+                cover_position_y: None,
+                cover_zoom: None,
+                icon_position_x: None,
+                icon_position_y: None,
+                default_view_mode: Some("TABLE".to_string()),
+                card_aspect_ratio: None,
+            },
+        )
+        .await
+        .expect("create table collection");
+
+        let table_settings =
+            crate::collection_settings::service::CollectionSettingsService::get_by_collection(
+                &db,
+                table_col.collection.id,
+            )
+            .await
+            .expect("table settings");
+        assert_eq!(table_settings.appearance.default_view_mode, "TABLE");
+        assert!(table_settings.media.media_enabled);
+        assert!(table_settings.media.cover_enabled);
 
         assert_eq!(created.collection.icon, None);
         assert_eq!(

@@ -1,16 +1,20 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
+
+const projectRoot = fs.realpathSync.native(__dirname);
 
 // https://vite.dev/config/
 export default defineConfig({
+    root: projectRoot,
     plugins: [react(), tailwindcss()],
 
     // Path aliases
     resolve: {
         alias: {
-            "@": path.resolve(__dirname, "./src"),
+            "@": path.resolve(projectRoot, "./src"),
         },
     },
 

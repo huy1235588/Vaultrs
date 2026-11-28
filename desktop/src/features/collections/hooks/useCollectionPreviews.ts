@@ -8,7 +8,9 @@ import {
     isAnimatedImageAsset,
     resolveAssetUrlSync,
 } from "@/core/utils/assetResolver";
-import { assetService, itemService, type Asset } from "@/features/items";
+import * as assetService from "@/features/items/api/assetService";
+import * as itemService from "@/features/items/api/itemService";
+import type { Asset } from "@/features/items/types";
 import type { Collection } from "../types";
 
 export interface CollectionPreviewData {
