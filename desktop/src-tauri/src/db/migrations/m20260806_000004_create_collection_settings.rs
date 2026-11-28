@@ -114,18 +114,6 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        // Seed settings for existing collections that don't have settings yet
-        manager
-            .get_connection()
-            .execute_unprepared(
-                r#"
-                INSERT INTO collection_settings(collection_id)
-                SELECT id FROM collections
-                WHERE id NOT IN (SELECT collection_id FROM collection_settings);
-                "#,
-            )
-            .await?;
-
         Ok(())
     }
 

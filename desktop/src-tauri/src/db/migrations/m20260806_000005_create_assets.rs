@@ -44,7 +44,6 @@ impl MigrationTrait for Migration {
                     .col(ColumnDef::new(Assets::RelativePath).text())
                     .col(ColumnDef::new(Assets::LocalCachePath).text())
                     .col(ColumnDef::new(Assets::ThumbnailPath).text())
-                    .col(ColumnDef::new(Assets::PreviewPath).text())
                     .col(ColumnDef::new(Assets::FileSizeBytes).big_integer())
                     .col(ColumnDef::new(Assets::Width).integer())
                     .col(ColumnDef::new(Assets::Height).integer())
@@ -222,7 +221,6 @@ enum Assets {
     RelativePath,
     LocalCachePath,
     ThumbnailPath,
-    PreviewPath,
     FileSizeBytes,
     Width,
     Height,

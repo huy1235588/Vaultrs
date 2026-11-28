@@ -30,6 +30,13 @@ impl MigrationTrait for Migration {
                     )
                     .col(ColumnDef::new(Collections::Icon).text())
                     .col(ColumnDef::new(Collections::Description).text())
+                    .col(ColumnDef::new(Collections::CoverPath).text().null())
+                    .col(ColumnDef::new(Collections::CoverGradient).text().null())
+                    .col(ColumnDef::new(Collections::CoverPositionX).integer().null())
+                    .col(ColumnDef::new(Collections::CoverPositionY).integer().null())
+                    .col(ColumnDef::new(Collections::CoverZoom).integer().null())
+                    .col(ColumnDef::new(Collections::IconPositionX).integer().null())
+                    .col(ColumnDef::new(Collections::IconPositionY).integer().null())
                     .col(
                         ColumnDef::new(Collections::CreatedAt)
                             .integer()
@@ -95,6 +102,13 @@ pub(crate) enum Collections {
     Slug,
     Icon,
     Description,
+    CoverPath,
+    CoverGradient,
+    CoverPositionX,
+    CoverPositionY,
+    CoverZoom,
+    IconPositionX,
+    IconPositionY,
     CreatedAt,
     UpdatedAt,
 }
