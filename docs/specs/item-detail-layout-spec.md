@@ -6,7 +6,8 @@
   - [CONTEXT.md](../../CONTEXT.md) — Ngôn ngữ miền (Domain Glossary), Chính sách Media/Lưu trữ và Chính sách Greenfield Schema
   - [Tổng quan Database](../02-database/overview.md) — Kiến trúc EAV lai JSON và quy mô 10M+ Items
   - [Bảng `collection_settings`](../02-database/collection-settings.md) — Cấu hình cấp danh sách & Media của Collection (tách biệt với bố cục trang chi tiết)
-  - [Bảng `item_assets`](../02-database/item-assets.md) — Phân loại 7 vai trò Asset (Singular & Plural)
+  - [Bảng `item_assets`](../02-database/item-assets.md) — Phân loại 7 vai trò Asset (Singular & Plural) và nền lưu trữ cho các trường Media
+  - [Đặc tả Hệ thống Kiểu Trường Dữ liệu Mở rộng](./field-types-spec.md) — Phân tầng `FieldType` / `attributes.options` / `Display Variant`, danh mục 29 kiểu dữ liệu và thùng rác trường 30 ngày
 
 ---
 
@@ -27,7 +28,7 @@ Cách tiếp cận đồng phục này chưa đáp ứng được nhu cầu cá 
 4. **Tuân thủ tuyệt đối chính sách Local-first & Portable của Vaultrs:** Không tải ngầm URL ảnh bên ngoài về ổ đĩa; tệp tải lên từ máy cục bộ lưu trong `vault-storage/` bằng đường dẫn tương đối; không ghi bất kỳ tệp cấu hình hay bộ nhớ đệm nào sang ổ hệ thống `C:\`.
 
 ### 1.3 Phạm vi tạm hoãn (Out of Scope ở phiên bản đầu)
-- **Tính năng vẽ tay tự do đè lên trang (`Freehand Overlay / Sketch`):** Tạm thời bỏ qua ở giai đoạn này để tập trung hoàn thiện hệ thống bố cục, khung nhóm, danh sách media và đồng bộ Xem/Sửa.
+- **Tính năng vẽ tay tự do đè lên toàn trang (`Freehand Page Overlay`):** Tạm thời bỏ qua việc vẽ tự do phủ lên mặt bố cục. *(Lưu ý: Nhu cầu vẽ phác thảo đóng gói trong một khung dữ liệu độc lập được hỗ trợ qua `FieldType: sketch` quy định tại [field-types-spec.md](./field-types-spec.md#45-nhóm-media--sáng-tạo--nền-asset-image-video-audio-file-sketch)).*
 
 ---
 
@@ -63,7 +64,7 @@ flowchart TD
 | Thuật ngữ | Mô tả |
 | :--- | :--- |
 | **`Detail View Mode`** *(Chế độ Xem)* | Chế độ mặc định khi mở một `Item` để đọc và thưởng thức nội dung theo đúng bố cục đã thiết kế. *(Phân biệt rõ với `View Mode` cấp danh sách Collection là `Grid` / `Table`).* |
-| **`Quick-Interact`** *(Tương tác nhanh)* | Nhóm thao tác đặc biệt được phép cập nhật giá trị trực tiếp ngay trong `Detail View Mode` và tự động lưu ngầm mà không cần chuyển sang chế độ Sửa (gồm: đánh dấu `Checklist`, chấm `Sao đánh giá`, kéo `Thanh tiến độ`). |
+| **`Quick-Interact`** *(Tương tác nhanh)* | Nhóm thao tác đặc biệt được phép cập nhật giá trị trực tiếp ngay trong `Detail View Mode` và tự động lưu ngầm mà không cần chuyển sang chế độ Sửa (gồm các kiểu `checkbox`, `rating`, `counter`, `checklist`, cùng biến thể `Thanh tiến độ` của `number` và `Lưới lựa chọn` của `multiselect`). |
 | **`Detail Edit Mode`** *(Chế độ Sửa tại chỗ)* | Chế độ mặc định khi bấm nút `Edit` (`Ctrl+E` / `⌘E`): giữ nguyên 100% bố cục `Trang → Hàng → Khung → Khối` của `Detail View Mode`, chuyển từng trường dữ liệu thành ô nhập liệu ngay tại vị trí của nó và hiển thị tạm các trường/khung đang trống. |
 | **`Quick Form Mode`** *(Form nhanh)* | Công tắc phụ nằm trong `Detail Edit Mode`: chuyển tạm giao diện sang biểu mẫu nhập liệu tiêu chuẩn 1–2 cột sắp theo `display_order` của `Attributes`, tối ưu cho người dùng muốn gõ bàn phím liên tục qua phím `Tab`. |
 | **`Detail Layout Studio`** *(Màn hình Thiết kế)* | Không gian làm việc trực quan cấp `Collection` dùng để cấu hình bố cục, khung nhóm, danh sách media và phong cách nền cho trang chi tiết của `Collection` đó. |
@@ -245,9 +246,9 @@ Thay vì trộn chung vào một danh sách loại trừ nhau, mỗi `Khung` đ�
 Khay phần tử trong `Studio` phân nhóm hoàn toàn theo **ý nghĩa sử dụng thực tế**, ẩn mọi chi tiết lưu trữ kỹ thuật bên dưới:
 
 1. **Nhóm `Dữ liệu` (`Data`):**
-   - Danh sách toàn bộ `Attributes` (Trường tùy chỉnh) của `Collection` — tách rõ nhóm *Chưa đặt lên trang* (có nhãn `Mới` cho trường vừa tạo) và nhóm *Đã có trên trang* (làm mờ kèm dấu kiểm `✓` để tránh đặt trùng một trường ở hai nơi; bấm vào sẽ cuộn và chọn ngay khối đó trên Canvas).
+   - Danh sách toàn bộ `Attributes` đang hoạt động (`deleted_at IS NULL`) của `Collection` — tách rõ nhóm *Chưa đặt lên trang* (có nhãn `Mới` cho trường vừa tạo hoặc vừa khôi phục) và nhóm *Đã có trên trang* (làm mờ kèm dấu kiểm `✓` để tránh đặt trùng một trường ở hai nơi; bấm vào sẽ cuộn và chọn ngay khối đó trên Canvas).
    - Nút **`+ Tạo trường mới`** mở nhanh hộp thoại thêm `Attribute` mà không cần rời khỏi `Studio`.
-   - Các khối dữ liệu gốc của `Item`: **`Tiêu đề Item`**, **`Thông tin hệ thống`** (`ID`, `Ngày tạo`, `Cập nhật lần cuối`), và **`Liên kết ngược` (`Referenced By`)**.
+   - Các khối dữ liệu gốc của `Item`: **`Tiêu đề Item`** (`SYSTEM_TITLE`), **`Nút Yêu thích`** (`SYSTEM_FAVORITE`), **`Thông tin hệ thống`** (`ID`, `Ngày tạo`, `Cập nhật lần cuối`), và **`Liên kết ngược` (`Referenced By`)**.
 2. **Nhóm `Media` (`Media`):**
    - Hiển thị các khối tương ứng với `Asset Roles` của hệ thống:
      - Vai trò đơn (`Singular`): **`Ảnh đại diện (Cover)`**, **`Ảnh biểu ngữ (Banner)`**, **`Biểu trưng (Logo)`**. *(Lưu ý: `BACKGROUND` được quản lý ở phần Nền trang, nhưng nếu người dùng muốn xem/tải ảnh nền như một khối riêng trong chế độ Sửa thì vẫn có ô quản lý trong thanh công cụ Media của Item).*
@@ -255,20 +256,26 @@ Khay phần tử trong `Studio` phân nhóm hoàn toàn theo **ý nghĩa sử d�
    - Nếu một `Asset Role` hiện đang tắt trong `CollectionSettings.media.allowed_roles` (hoặc `media_enabled = false`), khối đó hiện trạng thái khóa nhẹ kèm nút bật nhanh quyền vai trò đó ngay khi kéo vào trang.
 3. **Nhóm `Bố cục` (`Layout`):**
    - **`Hàng mới`** (kèm chọn nhanh mẫu 1, 2, 3, 4 cột) và **`Khung nhóm mới`** (Thường, Đóng-mở, hoặc Tab).
-4. **Nhóm `Trang trí` (`Decorative`):**
-   - **`Tiêu đề phân mục` (`Section Heading`)**, **`Đường kẻ phân cách` (`Divider` — nét liền / nét đứt / mờ hai đầu)**, **`Khoảng trống` (`Spacer`)**, và **`Hộp ghi chú cố định` (`Static Callout` — văn bản hướng dẫn hoặc quy ước chung của Collection)**.
+4. **Nhóm `Trang trí & Tiện ích` (`Decorative & Widgets`):**
+   - Trang trí tĩnh: **`Tiêu đề phân mục` (`Section Heading`)**, **`Đường kẻ phân cách` (`Divider` — nét liền / nét đứt / mờ hai đầu)**, **`Khoảng trống` (`Spacer`)**, và **`Hộp ghi chú cố định` (`Static Callout` — văn bản hướng dẫn hoặc quy ước chung của Collection)**.
+   - Tiện ích tổng hợp (chi tiết tại **Mục 10**): **`Biểu đồ tổng hợp` (`Chart Block`)** và **`Đồng hồ đếm phiên` (`Pomodoro / Session Timer`)**.
 
 ### 5.3 Biến thể hiển thị của Trường dữ liệu (`Display As`)
-Các hình thức trực quan như Sao đánh giá, Thanh tiến độ hay Checklist **không** tạo thành khối riêng trong Khay phần tử (tránh tạo hai lối vào cho cùng một dữ liệu), mà là thuộc tính **`Hiển thị dạng` (`Display Variant`)** nằm trong bảng thuộc tính khi chọn một khối Trường dữ liệu:
+Theo quy tắc phân tầng tại [field-types-spec.md](./field-types-spec.md#12-mô-hình-4-tầng-trách-nhiệm), các thông số mang ngữ nghĩa dữ liệu (đơn vị đo `unit`, mã tiền tệ `currency_code`, thang điểm tối đa của `rating`, danh sách lựa chọn `choices`) được định nghĩa thống nhất trong **`attributes.options`**, còn `Studio` chỉ chọn **cách vẽ khối dữ liệu trên trang chi tiết (`Display Variant`)**:
 
-| Kiểu `Attribute` gốc | Các tùy chọn `Hiển thị dạng` (`Display Variant`) | Thuộc nhóm `Quick-Interact` ở `Detail View Mode`? |
+| Kiểu `Attribute` gốc | Các tùy chọn `Hiển thị dạng` (`Display Variant`) trên `Detail View` | Thuộc nhóm `Quick-Interact` ở `Detail View Mode`? |
 | :--- | :--- | :---: |
-| **`number` / `decimal`** | - `Con số chuẩn` (có thể thêm tiền tố/hậu tố đơn vị như `phút`, `trang`, `$`)<br>- `Sao đánh giá` (thang `5 sao` hoặc `10 sao`, hỗ trợ nửa sao cho `decimal`)<br>- `Thanh tiến độ` (`Progress Bar` — cấu hình giá trị tối đa cố định như `100` hoặc lấy theo một trường số khác của cùng Item, ví dụ *Số trang đã đọc / Tổng số trang*)<br>- `Huy hiệu điểm` (`Score Badge` — ô điểm nổi bật tự đổi sắc thái màu theo ngưỡng điểm) | **Có** với *Sao đánh giá* và *Thanh tiến độ* (có công tắc khóa chỉ-đọc nếu không muốn bấm sửa nhanh) |
-| **`checkbox`** | - `Nhãn Đúng / Sai` hoặc `Huy hiệu trạng thái`<br>- `Ô kiểm tương tác` (`Interactive Checkbox`) | **Có** với *Ô kiểm tương tác* |
-| **`multiselect`** | - `Dải viên thuốc` (`Badges / Pills`)<br>- `Danh sách kiểm` (`Checklist` — hiển thị toàn bộ `choices` của trường và đánh dấu các mục đã chọn) | **Có** với *Danh sách kiểm* |
-| **`text` / `textarea`** | - `Văn bản chuẩn`<br>- `Trích dẫn nổi bật` (`Blockquote`)<br>- `Văn bản thu gọn` (giới hạn số dòng ban đầu kèm nút *Đọc thêm / Thu gọn*)<br>- `Khối mã đơn cách` (`Monospace / Code`) | Không (chỉ sửa trong `Edit Mode`) |
-| **`url`** | - `Liên kết kèm nút mở trình duyệt`<br>- `Nút bấm hành động` (`Action Button` mang nhãn tùy chỉnh) | Không (bấm để mở liên kết ngoài) |
-| **`reference`** | Xem mục **5.5** bên dưới (*Viên thuốc*, *Hàng thẻ ngang*, hoặc *Lưới thẻ mở rộng*). | Không (bấm để điều hướng sang Item đích) |
+| **`number`** *(gộp cả số nguyên, thập phân, đơn vị, tiền tệ, `%`)* | - `Con số chuẩn` (tự động áp dụng đơn vị/tiền tệ/`%` từ `attributes.options`)<br>- `Thanh tiến độ` (`Progress Bar` — cấu hình giá trị tối đa cố định như `100` hoặc lấy theo một trường `number` khác của cùng `Item`, ví dụ *Số trang đã đọc / Tổng số trang*)<br>- `Huy hiệu điểm` (`Score Badge` — ô điểm nổi bật tự đổi sắc thái màu theo ngưỡng) | **Có** với *Thanh tiến độ* (có công tắc khóa chỉ-đọc) |
+| **`rating`** | - `Dải biểu tượng` (`Rating Icons` — vẽ sao/tim theo `max` và `allow_half` trong `options`)<br>- `Huy hiệu điểm gọn` (`Compact Score Badge`, ví dụ `★ 8.5 / 10`) | **Có** |
+| **`counter`** | - `Cụm nút đếm đầy đủ` (hiển thị toàn bộ các nút bước nhảy trong `options.actions` và nút `Reset`)<br>- `Bộ đếm thu gọn` (`[ - ] Giá trị [ + ]`) | **Có** |
+| **`checkbox`** | - `Ô kiểm tương tác` (`Interactive Checkbox`)<br>- `Nhãn Đúng / Sai` hoặc `Huy hiệu trạng thái` (chỉ đọc) | **Có** với *Ô kiểm tương tác* |
+| **`multiselect`** *(gồm cả `tags`)* | - `Dải viên thuốc` (`Badges / Pills`)<br>- `Lưới lựa chọn` (`Choice Grid` — hiển thị toàn bộ `choices` của trường và đánh dấu các mục đang chọn; đổi tên từ *Checklist* để phân biệt rõ với `FieldType: checklist`) | **Có** với *Lưới lựa chọn* |
+| **`checklist`** | - `Danh sách công việc` (kèm thanh tiến độ `%` hoàn thành nếu bật)<br>- `Chỉ hiện các mục chưa xong` (thu gọn các dòng đã hoàn thành vào nhóm đóng/mở) | **Có** |
+| **`date` / `datetime`** | - `Ngày giờ chuẩn` (kèm nhãn trạng thái hạn nếu bật `due_indicator`)<br>- `Đếm ngược / Khoảng cách thời gian` (`Countdown` — ví dụ *"Còn 12 ngày 4 giờ"* hoặc *"Quá hạn 2 ngày"*, tự động tắt báo quá hạn khi trường hoàn thành liên kết đã đạt) | Không |
+| **`text` / `textarea` / `markdown`** | - `Văn bản / Tài liệu chuẩn`<br>- `Trích dẫn nổi bật` (`Blockquote` — cho `text`/`textarea`)<br>- `Khối thu gọn` (giới hạn chiều cao ban đầu kèm nút *Đọc thêm / Thu gọn*)<br>- `Khối mã đơn cách` (`Monospace` — cho `text`/`textarea`) | Không (chỉ sửa trong `Edit Mode`) |
+| **`url` / `email` / `phone` / `location`** | - `Liên kết / Thẻ thông tin chuẩn` (kèm nút sao chép nhanh hoặc mở ngoài)<br>- `Nút bấm hành động` (`Action Button` mang nhãn tùy chỉnh) | Không |
+| **`audio` / `video`** | - `Trình phát tiêu chuẩn` (*Click-to-load* cho nguồn URL ngoài; đồng bộ nhảy giây với trường `timestamps`)<br>- `Trình phát thu gọn` (`Mini Player` — cho `audio`) / `Trình phát dạng sóng` (`Waveform Player` — cho tệp `audio` cục bộ) | Không |
+| **`image` / `file` / `sketch`** *(khi `multiple: true`)* & **`reference`** | Dùng chung 4 chế độ bố cục danh sách tại mục **5.5** bên dưới. | Không |
 
 Ngoài ra, mọi khối Trường dữ liệu đều có tùy chọn **Cách hiển thị Nhãn tên trường (`Label Placement`)**: `Phía trên giá trị (Stacked)` | `Nằm ngang bên trái (Inline Key–Value)` | `Ẩn nhãn (Hidden)`.
 
@@ -332,8 +339,9 @@ flowchart LR
 1. **Khi thêm `Attribute` mới sau khi đã thiết kế bố cục:**
    - Trường mới **không bao giờ bị giấu kín chờ kéo thả**. Vì `attribute_id` mới chưa xuất hiện trong `rows` và chưa nằm trong `hidden_attribute_ids`, bộ dựng giao diện tự động gom toàn bộ các trường chưa đặt vào một `Khung` mặc định mang tiêu đề **"Trường khác"** ở dưới cùng của trang (tuân thủ cùng quy tắc: nếu các trường mới này đều chưa có dữ liệu trên Item đang xem thì khung *"Trường khác"* tự ẩn ở `Detail View Mode`, còn khi bấm `Edit` thì hiện ngay ở cuối trang để nhập).
    - Khi người dùng mở `Detail Layout Studio`, các trường này xuất hiện nổi bật ở đầu khay `Dữ liệu` kèm huy hiệu **`Mới`**. Người dùng có thể kéo chúng vào bất kỳ vị trí nào trên trang, hoặc chủ động bấm **"Ẩn khỏi trang"** (đưa ID vào `hidden_attribute_ids` — dữ liệu trong `items.properties` vẫn được bảo toàn nguyên vẹn).
-2. **Khi xóa một `Attribute` trong `Manage Fields`:**
-   - Ngay trong cùng thao tác xóa trường dữ liệu, tầng dịch vụ tự động quét bản ghi `collection_detail_layouts` tương ứng (nếu có) để loại bỏ mọi nút tham chiếu tới `attribute_id` vừa xóa khỏi `rows` và `hidden_attribute_ids` (nếu một `Khung` chỉ chứa duy nhất trường vừa xóa và không có tiêu đề/khối nào khác thì dọn luôn `Khung` rỗng đó).
+2. **Khi xóa một `Attribute` trong `Manage Fields` (đưa vào mục `"Trường đã xóa"` — `attributes.deleted_at IS NOT NULL`):**
+   - Ngay lúc trường được đưa vào mục *"Trường đã xóa"*, tầng dịch vụ tự động quét bản ghi `collection_detail_layouts` tương ứng (nếu có) để loại bỏ mọi nút tham chiếu tới `attribute_id` vừa ẩn khỏi `rows` và `hidden_attribute_ids` (nếu một `Khung` chỉ chứa duy nhất trường đó và không có tiêu đề/khối nào khác thì dọn luôn `Khung` rỗng đó).
+   - Nếu trong vòng 30 ngày người dùng bấm **Khôi phục** trường đó (`deleted_at = NULL`), vì `attribute_id` không còn nằm trong `rows` hay `hidden_attribute_ids`, trường được khôi phục tự động xuất hiện an toàn trong khung **"Trường khác"** ở cuối trang kèm huy hiệu **`Mới`** trong `Studio` đúng theo quy tắc số 1 ở trên.
 3. **Trạng thái chưa cấu hình (Unconfigured State — chưa có bản ghi trong `collection_detail_layouts`):**
    - Khi một `Collection` mới tạo hoặc chưa từng tùy chỉnh bố cục (truy vấn `collection_detail_layouts WHERE collection_id = ?` trả về `None`), hệ thống tự động dựng theo **Mẫu Bố cục Mặc định Chuẩn** khớp với giao diện hiện hành: một `Hàng` tỉ lệ `67% / 33%` trong đó Cột 1 chứa `Item Cover`, `Tiêu đề Item`, đường phân cách và toàn bộ `Attributes` theo `display_order`; Cột 2 chứa thẻ `Thông tin hệ thống` và thẻ `Liên kết ngược`.
 
@@ -349,7 +357,7 @@ stateDiagram-v2
 
     state DetailViewMode {
         [*] --> ReadOnlyDisplay
-        ReadOnlyDisplay --> QuickInteractSave : Chấm sao / Kéo tiến độ / Tick checklist
+        ReadOnlyDisplay --> QuickInteractSave : Chấm sao / Bấm bộ đếm / Kéo tiến độ / Tick kiểm
         QuickInteractSave --> ReadOnlyDisplay : Tự động lưu ngầm vào Item
     }
 
@@ -374,8 +382,8 @@ stateDiagram-v2
    - Cả hai chế độ Sửa chia sẻ **cùng một trạng thái bản nháp (`Draft State`)** trong bộ nhớ: gõ dở ở *Form nhanh* rồi tắt công tắc để quay lại *Bố cục thiết kế* sẽ thấy ngay nội dung vừa gõ nằm đúng vị trí mà không cần lưu trung gian.
 
 ### 7.3 Ranh giới an toàn của `Quick-Interact` ở `Detail View Mode`
-- Chỉ đúng 3 biến thể hiển thị mang bản chất điều khiển trạng thái nhanh mới được phép tương tác trực tiếp ở `Detail View Mode`: **Sao đánh giá (`Star Rating`)**, **Thanh tiến độ (`Progress Bar`)**, và **Ô kiểm / Danh sách kiểm (`Checkbox / Checklist`)**.
-- Khi người dùng thao tác trên một trường `Quick-Interact`, giao diện cập nhật tức thì (optimistic update), gửi yêu cầu lưu ngầm có gộp nhịp ngắn (`debounce ~300ms` cho thanh trượt tiến độ) và hiện dấu báo `Đã lưu` nhẹ nhàng trên thanh đầu trang. Nếu lưu thất bại, hoàn trả lại giá trị cũ và hiển thị thông báo lỗi rõ ràng.
+- Chỉ các trường và biến thể mang bản chất điều khiển trạng thái nhanh mới được phép tương tác trực tiếp ở `Detail View Mode`: **`checkbox`**, **`rating`**, **`counter`**, **`checklist`**, cùng 2 biến thể **`Thanh tiến độ` (`Progress Bar` của `number`)** và **`Lưới lựa chọn` (`Choice Grid` của `multiselect`)**. *(Quy tắc mở rộng sang ô `Table` và thẻ `Grid` xem tại mục 5.3 của [field-types-spec.md](./field-types-spec.md#53-bề-mặt-cho-phép-quick-interact)).*
+- Khi người dùng thao tác trên một trường `Quick-Interact`, giao diện cập nhật tức thì (optimistic update), gửi yêu cầu lưu ngầm có gộp nhịp ngắn (`debounce ~300ms` cho thanh trượt tiến độ và cụm bấm liên tiếp của `counter`) và hiện dấu báo `Đã lưu` nhẹ nhàng trên thanh đầu trang. Nếu lưu thất bại, hoàn trả lại giá trị cũ và hiển thị thông báo lỗi rõ ràng.
 - Trên bảng thuộc tính của từng khối trong `Studio`, người dùng có thể tắt tùy chọn *"Cho phép chỉnh nhanh khi Xem"* nếu muốn khóa trường đó chỉ được sửa khi bấm `Edit`.
 
 ---
@@ -605,7 +613,7 @@ erDiagram
                 "id": "blk_attr_rating",
                 "kind": "ATTRIBUTE",
                 "attribute_id": 14,
-                "display_variant": "STAR_RATING_5",
+                "display_variant": "RATING_ICONS",
                 "label_placement": "STACKED",
                 "quick_interact": true,
                 "keep_placeholder_when_empty": true
@@ -679,6 +687,19 @@ Khi lưu bản ghi `collection_detail_layouts` ở tầng dịch vụ, hệ th�
      - Nếu `N = 2`: bắt buộc mỗi cột có **`span >= 3`** (từ chối các cấu hình lệch cực đoan như `2 + 10` hoặc `1 + 11`).
      - Nếu `N ∈ {3, 4}`: bắt buộc mỗi cột có **`span >= 2`**.
 2. **Không trùng lặp trường dữ liệu trên cùng một trang:** Mỗi `attribute_id` chỉ được xuất hiện **tối đa 1 lần** trong toàn bộ cây `rows` (và không đồng thời nằm trong cả `rows` lẫn `hidden_attribute_ids`).
-3. **Không lồng `Khung` quá độ sâu quy định:** Bên trong `blocks` của `Khung` (hoặc của từng ngăn `tabs`) chỉ chấp nhận các phần tử cấp `Khối` (`ATTRIBUTE`, `MEDIA_ROLE`, `SYSTEM_*`, `DECORATIVE_*`), từ chối mọi cấu trúc lồng `Frame` hoặc `Row` bên trong `Frame`.
+3. **Không lồng `Khung` quá độ sâu quy định:** Bên trong `blocks` của `Khung` (hoặc của từng ngăn `tabs`) chỉ chấp nhận các phần tử cấp `Khối` (`ATTRIBUTE`, `MEDIA_ROLE`, `SYSTEM_*`, `DECORATIVE_*`, `WIDGET_*`), từ chối mọi cấu trúc lồng `Frame` hoặc `Row` bên trong `Frame`.
 4. **Tính di động của đường dẫn ảnh nền Collection (`collection_bg_path`):** Chỉ chấp nhận đường dẫn tương đối bên trong `vault-storage/` (ví dụ `collections/<uuid>.<ext>`) hoặc chuỗi URL `http://` / `https://` nguyên văn (không tải về đĩa); từ chối mọi đường dẫn tuyệt đối của hệ điều hành.
 5. **Khớp phạm vi enum & giá trị biên:** Kiểm tra `max_width`, `spacing_preset`, `custom_spacing` (chỉ hợp lệ khi `spacing_preset = 'CUSTOM'`), và clamp các thông số số học (`blur_px`, `scrim_opacity`, `tint_intensity`, `focal_x/y`, `zoom`) về đúng miền an toàn.
+
+---
+
+## 10. Phụ lục: Khối Hệ thống Mở rộng & Tiện ích Tổng hợp (`Studio Widgets`)
+
+Các phần tử dưới đây thuộc **Tầng 4** trong kiến trúc 4 tầng của [field-types-spec.md](./field-types-spec.md#12-mô-hình-4-tầng-trách-nhiệm): chúng hoạt động trên trang `Item Detail` mà **không tạo thêm `FieldType` mới và không sinh dữ liệu độc lập trong `items.properties`**.
+
+| Loại `Khối` (`kind`) | Mục đích & Cấu hình trong `Studio` | Hành vi ở `Detail View Mode` & Trạng thái Rỗng |
+| :--- | :--- | :--- |
+| **`SYSTEM_FAVORITE`** *(Nút Yêu thích)* | Đọc/ghi trực tiếp cột hệ thống `items.is_favorite` (chi tiết tại mục 7 của [field-types-spec.md](./field-types-spec.md#7-tính-năng-cấp-hệ-thống--đánh-dấu-yêu-thích-favorite)).<br>- *Thông số:* Kiểu biểu tượng (`Ngôi sao` / `Trái tim` / `Ghim`), Hiển thị nhãn chữ kèm theo (`Có` / `Không`). | Bấm bật/tắt tức thì ngay khi Xem mà không cần vào chế độ Sửa (đồng bộ trạng thái với nút Yêu thích cố định trên thanh công cụ đầu trang). Không bao giờ bị coi là rỗng. |
+| **`WIDGET_CHART`** *(Biểu đồ tổng hợp — `Chart Block`)* | Trực quan hóa nhiều trường số học sẵn có của **cùng một `Item`** mà không nhân đôi dữ liệu.<br>- *Kiểu biểu đồ:* `Radar` (ví dụ chỉ số nhân vật *ATK / DEF / SPD / HP*), `Bar` (cột ngang/dọc so sánh các hạng mục), `Donut / Pie` (tỉ trọng phân bổ ngân sách/thời gian).<br>- *Nguồn dữ liệu:* Chọn từ `2..12` `Attribute` thuộc kiểu `number`, `rating`, `counter`, `duration`, hoặc `formula` trả về số; tùy chọn chuẩn hóa thang tối đa chung (`max_scale`).<br>- *Lưu ý:* Không tính vào giới hạn *"mỗi `attribute_id` chỉ đặt 1 lần"* của khối `ATTRIBUTE` (người dùng vừa có thể đặt các con số chi tiết ở một khung, vừa vẽ biểu đồ Radar tổng hợp ở khung cạnh bên). | Tự động ẩn khối biểu đồ ở `Detail View Mode` nếu **tất cả** các trường nguồn đều đang trống trên `Item` đó; nếu chỉ một số trường trống thì coi giá trị trống là `0` (có thể chọn ẩn trục trống trên biểu đồ Cột/Tròn). |
+| **`WIDGET_POMODORO`** *(Đồng hồ đếm phiên làm việc)* | Phục vụ học tập, đọc sách hoặc làm việc tập trung ngay trong lúc mở trang `Item`.<br>- *Thông số:* Thời lượng phiên mặc định (ví dụ `25 phút`), Thời lượng nghỉ (`5 phút`), và tùy chọn **`target_duration_attribute_id`** liên kết tới một trường `duration` của `Collection`. | Bộ đếm thời gian chạy hoàn toàn trong bộ nhớ phiên giao diện (`Start` / `Pause` / `Reset`). Nếu có gắn `target_duration_attribute_id`, khi kết thúc một phiên (hoặc bấm nút *"Ghi nhận thời gian đã chạy"*), ứng dụng tự động cộng dồn số giây thực tế vào trường `duration` đó của `Item` qua cơ chế lưu ngầm như `Quick-Interact`. |
+

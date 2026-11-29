@@ -28,9 +28,21 @@ _Avoid_: Collection Cover, Thumbnail, Poster
 A user-defined schema definition belonging to a Collection specifying a name, key, and data type (referred to as a **Field** in user-facing UI labels).
 _Avoid_: Column, Custom Field, Field Definition, Property Definition
 
+**Field Type**:
+The storage and semantic kind of an Attribute, defining how its Property is stored, entered, sorted, filtered, and searched consistently on every surface.
+_Avoid_: Data Type, Column Type, Widget, Display Variant
+
+**Display Variant**:
+A detail-page-only rendering choice for an Attribute block that changes how a Property is drawn without changing its meaning or storage.
+_Avoid_: Field Type, Format, Widget Type
+
 **Property**:
 A concrete key-value entry stored on an Item adhering to an Attribute definition.
 _Avoid_: Field Value, Cell, Attribute Value, Entry Data
+
+**Favorite**:
+A system-level mark on an Item, independent of any Attribute, flagging it as preferred within its Collection and across the Vault.
+_Avoid_: Pin, Star, Bookmark, Like
 
 **Item Reference**:
 A directed reference from a source Item to a target Item within or across Collections via a reference Attribute.
